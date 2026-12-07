@@ -1,0 +1,13 @@
+{
+  "name": "@makeup-live/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engine try-on: kamera → MediaPipe → WebGL. Tidak mengenal brand/katalog.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.2"
+  }
+}

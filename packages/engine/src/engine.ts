@@ -1,0 +1,259 @@
+// MakeupEngine: kamera → pelacakan → render. Satu-satunya pintu masuk yang dipakai aplikasi.
+import { hexToLinear, type Rgb } from './color';
+import { Renderer } from './gl/renderer';
+import { LightSampler } from './lightSampler';
+import { FaceTracker, FACE_POINT_COUNT } from './tracking/faceTracker';
+import { HairSegmenter, type HairMask } from './tracking/hairSegmenter';
+import { OneEuroArray } from './tracking/oneEuro';
+import { loadVision, type VisionAssets } from './tracking/vision';
+import type { EffectCategory, EffectParams, EngineStats, LoadEvent } from './types';
+
+export interface EngineOptions {
+  /** Folder wasm + model MediaPipe. Default `/vendor/mediapipe/`. */
+  assetBase?: string;
+  /** Resolusi kamera yang diminta (lebar ideal). Default 1280. */
+  idealWidth?: number;
+  /** Progres pemuatan untuk layar loading (termasuk model rambut yang dimuat belakangan). */
+  onLoad?: (e: LoadEvent) => void;
+}
+
+interface ActiveEffect {
+  params: EffectParams;
+  color: Rgb;
+}
+
+/** Sampling cahaya tiap N frame (CPU, murah tapi tidak perlu tiap frame). */
+const LIGHT_EVERY = 6;
+
+export class MakeupEngine {
+  private readonly video: HTMLVideoElement;
+  private readonly renderer: Renderer;
+  private readonly light = new LightSampler();
+  private readonly smoother = new OneEuroArray(FACE_POINT_COUNT * 2);
+  private stream: MediaStream | null = null;
+  private hair: HairSegmenter | null = null;
+  private hairLoading: Promise<void> | null = null;
+  private lastHairMask: HairMask | null = null;
+  private effects = new Map<EffectCategory, ActiveEffect>();
+  private running = false;
+  private frameHandle = 0;
+  private lastTs = 0;
+  private frameNo = 0;
+  private showLandmarks = false;
+  private hairEvery = 1;
+  private statsCb: ((s: EngineStats) => void) | null = null;
+  private statWindowStart = 0;
+  private statFrames = 0;
+  private statFaceMs = 0;
+  private statHairMs = 0;
+  private statHairFrames = 0;
+  private faceFound = false;
+  private readyPending = false;
+
+  private constructor(
+    canvas: HTMLCanvasElement,
+    private readonly assets: VisionAssets,
+    private readonly face: FaceTracker,
+    private readonly opts: Required<Omit<EngineOptions, 'onLoad'>>,
+    private readonly onLoad: (e: LoadEvent) => void,
+  ) {
+    this.renderer = new Renderer(canvas);
+    this.video = document.createElement('video');
+    this.video.muted = true;
+    this.video.playsInline = true;
+    this.video.setAttribute('playsinline', '');
+  }
+
+  /** Muat model wajah (±3,7 MB, ter-cache browser). Model rambut dimuat belakangan, saat efek rambut dipakai. */
+  static async create(canvas: HTMLCanvasElement, options: EngineOptions = {}): Promise<MakeupEngine> {
+    const opts = {
+      assetBase: options.assetBase ?? '/vendor/mediapipe/',
+      idealWidth: options.idealWidth ?? 1280,
+    };
+    const onLoad = options.onLoad ?? (() => {});
+    onLoad({ stage: 'download', progress: 0 });
+    const assets = await loadVision(opts.assetBase, (progress) => onLoad({ stage: 'download', progress }));
+    try {
+      onLoad({ stage: 'init' });
+      const face = await FaceTracker.create(assets);
+      return new MakeupEngine(canvas, assets, face, opts, onLoad);
+    } catch (e) {
+      assets.release();
+      throw e;
+    }
+  }
+
+  /** Minta izin & nyalakan kamera depan, lalu mulai loop render. */
+  async start(): Promise<void> {
+    if (this.running) return;
+    this.onLoad({ stage: 'camera' });
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: 'user',
+        width: { ideal: this.opts.idealWidth },
+        height: { ideal: Math.round((this.opts.idealWidth * 9) / 16) },
+      },
+    });
+    this.video.srcObject = this.stream;
+    await this.video.play();
+    this.renderer.resize(this.video.videoWidth, this.video.videoHeight);
+    this.running = true;
+    this.readyPending = true;
+    this.statWindowStart = performance.now();
+    this.schedule();
+  }
+
+  stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.frameHandle);
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    this.video.srcObject = null;
+  }
+
+  dispose(): void {
+    this.stop();
+    this.face.close();
+    this.hair?.close();
+    this.renderer.dispose();
+    this.assets.release();
+  }
+
+  /** Pasang (params) atau lepas (null) efek satu kategori. */
+  setEffect(category: EffectCategory, params: EffectParams | null): void {
+    if (!params) {
+      this.effects.delete(category);
+      return;
+    }
+    this.effects.set(category, { params, color: hexToLinear(params.hex) });
+    if (category === 'hair') void this.ensureHair();
+  }
+
+  setShowLandmarks(on: boolean): void {
+    this.showLandmarks = on;
+  }
+
+  /** Segmentasi rambut tiap N frame (1 = tiap frame). Untuk uji fps di HP lemah. */
+  setHairEvery(n: number): void {
+    this.hairEvery = Math.max(1, Math.floor(n));
+  }
+
+  onStats(cb: ((s: EngineStats) => void) | null): void {
+    this.statsCb = cb;
+  }
+
+  snapshot(): Promise<Blob> {
+    return this.renderer.snapshot();
+  }
+
+  private ensureHair(): Promise<void> {
+    if (!this.hairLoading) {
+      this.onLoad({ stage: 'hair-download', progress: 0 });
+      this.hairLoading = HairSegmenter.create(this.assets, (progress) => {
+        this.onLoad(progress < 1 ? { stage: 'hair-download', progress } : { stage: 'hair-init' });
+      }).then(
+        (h) => {
+          this.hair = h;
+          this.onLoad({ stage: 'hair-ready' });
+        },
+        (e: unknown) => {
+          console.error('[makeup-live] model rambut gagal dimuat', e);
+          this.hairLoading = null;
+          this.onLoad({ stage: 'hair-error', message: e instanceof Error ? e.message : String(e) });
+        },
+      );
+    }
+    return this.hairLoading;
+  }
+
+  private schedule(): void {
+    // requestVideoFrameCallback memproses tepat sekali per frame kamera; cadangan requestAnimationFrame.
+    const v = this.video as HTMLVideoElement & {
+      requestVideoFrameCallback?: (cb: () => void) => number;
+    };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => this.tick());
+    else this.frameHandle = requestAnimationFrame(() => this.tick());
+  }
+
+  private tick(): void {
+    if (!this.running) return;
+    try {
+      this.process();
+    } catch (e) {
+      console.error('[makeup-live] frame gagal diproses', e);
+    }
+    this.schedule();
+  }
+
+  private process(): void {
+    const video = this.video;
+    if (video.readyState < 2 || !video.videoWidth) return;
+    this.renderer.resize(video.videoWidth, video.videoHeight);
+
+    const now = performance.now();
+    const ts = Math.max(now, this.lastTs + 1); // MediaPipe VIDEO wajib timestamp naik
+    this.lastTs = ts;
+    this.frameNo++;
+
+    const t0 = performance.now();
+    const sample = this.face.detect(video, ts);
+    this.statFaceMs += performance.now() - t0;
+    this.faceFound = sample.found;
+    if (sample.found) this.smoother.filter(sample.points, ts / 1000);
+    else this.smoother.reset();
+    const points = sample.found ? sample.points : null;
+
+    const hairFx = this.effects.get('hair');
+    let newHairMask: HairMask | null = null;
+    if (hairFx && this.hair && this.frameNo % this.hairEvery === 0) {
+      const h0 = performance.now();
+      newHairMask = this.hair.segment(video, ts);
+      this.statHairMs += performance.now() - h0;
+      this.statHairFrames++;
+      if (newHairMask) this.lastHairMask = newHairMask;
+    }
+
+    const lipFx = this.effects.get('lipstick');
+    if (this.frameNo % LIGHT_EVERY === 0) {
+      this.light.update(video, lipFx ? points : null, hairFx ? this.lastHairMask : null);
+    }
+
+    this.renderer.render(video, {
+      lips: lipFx && points
+        ? { points, color: lipFx.color, opacity: lipFx.params.opacity, refLum: this.light.lipLum }
+        : null,
+      hair: hairFx
+        ? { mask: newHairMask, color: hairFx.color, opacity: hairFx.params.opacity, refLum: this.light.hairLum }
+        : null,
+      debugPoints: this.showLandmarks && points ? points : null,
+    });
+
+    this.statFrames++;
+    if (this.readyPending) {
+      this.readyPending = false;
+      this.onLoad({ stage: 'ready' });
+    }
+    this.emitStats(now);
+  }
+
+  private emitStats(now: number): void {
+    const elapsed = now - this.statWindowStart;
+    if (elapsed < 1000) return;
+    this.statsCb?.({
+      fps: (this.statFrames * 1000) / elapsed,
+      faceMs: this.statFrames ? this.statFaceMs / this.statFrames : 0,
+      hairMs: this.statHairFrames ? this.statHairMs / this.statHairFrames : 0,
+      faceDelegate: this.face.delegate,
+      hairDelegate: this.hair?.delegate ?? null,
+      faceFound: this.faceFound,
+      width: this.video.videoWidth,
+      height: this.video.videoHeight,
+    });
+    this.statWindowStart = now;
+    this.statFrames = 0;
+    this.statFaceMs = 0;
+    this.statHairMs = 0;
+    this.statHairFrames = 0;
+  }
+}

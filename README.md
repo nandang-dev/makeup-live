@@ -1,0 +1,46 @@
+# Makeup Live — web
+
+Virtual try-on kosmetik berbasis kamera. Semua proses (kamera, MediaPipe, WebGL) berjalan di browser; video tidak dikirim ke server.
+
+Plan: `plan/makeup-live/overview.md` dan `plan/makeup-live/poc-plan.md` di repo induk Bagdja.
+
+## Struktur
+
+```
+packages/engine/   @makeup-live/engine — kamera → MediaPipe → WebGL; tidak mengenal brand/katalog
+apps/web/          aplikasi React + Vite (saat ini: halaman spike Fase 0)
+scripts/           vendor-mediapipe.mjs (wasm + model, SHA-256 dikunci), dev-https.mjs (uji dari HP)
+```
+
+## Perintah
+
+| Perintah | Fungsi |
+|---|---|
+| `npm install` | Pasang dependensi (versi dikunci) |
+| `npm run vendor` | Salin wasm MediaPipe + unduh model ke `apps/web/public/vendor/mediapipe/` (otomatis sebelum dev/build) |
+| `npm run dev` | Dev server lokal (`http://localhost:5173`, kamera jalan di localhost) |
+| `npm run dev:https` | Dev server HTTPS untuk uji dari HP di LAN (butuh `mkcert`) |
+| `npm run typecheck` | Cek tipe engine + web |
+| `npm test` | Unit test (Vitest) |
+| `npm run build` | Build statis ke `apps/web/dist/` |
+
+## Uji Fase 0 di HP
+
+1. Mac dan HP di Wi-Fi yang sama. Pasang mkcert sekali: `brew install mkcert && mkcert -install`.
+2. `npm run dev:https` → catat URL `https://<ip-lan>:5443/` yang dicetak.
+3. Pasang CA mkcert di HP (berkas `rootCA.pem` dari `mkcert -CAROOT`):
+   - **iPhone:** kirim berkas ke HP → install profil → *Settings › General › About › Certificate Trust Settings* → aktifkan.
+   - **Android:** *Settings › Security › Encryption & credentials › Install a certificate › CA certificate*.
+4. Buka URL di HP → **Mulai kamera** → izinkan kamera.
+5. Badge kiri atas menampilkan fps, waktu deteksi wajah/rambut, dan delegate (GPU/CPU).
+
+### Gerbang Fase 0 (catat hasil per HP)
+
+| Uji | Target |
+|---|---|
+| Lipstik saja | ≥ 24 fps di Android menengah & iPhone, tidak bergetar saat kepala bergerak pelan |
+| Lipstik + rambut | ≥ 18 fps di Android menengah (coba juga "Rambut tiap 2/3 frame") |
+| Safari iOS via HTTPS | Jalan |
+| Kesan realisme | Lipstik tidak "menempel seperti stiker"; gigi tidak ikut terwarnai saat bicara/tersenyum |
+
+Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
