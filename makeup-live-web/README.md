@@ -2,7 +2,7 @@
 
 Virtual try-on kosmetik berbasis kamera. Semua proses (kamera, MediaPipe, WebGL) berjalan di browser; video tidak dikirim ke server.
 
-Plan: `plan/makeup-live/overview.md` dan `plan/makeup-live/poc-plan.md` di repo induk Bagdja.
+Plan: `../plan/overview.md` dan `../plan/poc-plan.md` (folder `project/makeup-live/plan/`). Masih POC, di luar arsitektur Bagdja; diintegrasikan ke infra Bagdja di fase berikutnya.
 
 ## Struktur
 

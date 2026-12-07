@@ -1,14 +1,1 @@
-node_modules/
-dist/
-*.tsbuildinfo
-.env*
-!.env.example
-
-# hasil generate (npm run vendor): wasm + model MediaPipe
-apps/web/public/vendor/
-
-# sertifikat dev lokal (npm run dev:https)
-certs/
-
-# katalog brand nyata untuk pitch (privat, jangan di-commit)
-apps/web/public/catalogs/private-*.json
+.DS_Store
