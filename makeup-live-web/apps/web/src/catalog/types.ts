@@ -1,0 +1,57 @@
+// Bentuk katalog JSON (overview.md §4). snake_case sengaja: sama dengan calon tabel Tahap 1.
+import type { EffectCategory, Finish } from '@makeup-live/engine';
+
+export type CategoryCode = EffectCategory;
+
+export interface CatalogTheme {
+  app_name: string;
+  primary_color: string;
+  logo_url: string | null;
+}
+
+export interface Category {
+  code: CategoryCode;
+  name: string;
+  sort_order: number;
+}
+
+export interface Brand {
+  code: string;
+  name: string;
+  logo_url: string | null;
+}
+
+export interface Shade {
+  code: string;
+  name: string;
+  hex: string;
+  opacity: number;
+  finish: Finish;
+  swatch_url: string | null;
+}
+
+export interface Product {
+  code: string;
+  brand_code: string;
+  category_code: CategoryCode;
+  name: string;
+  /** Rupiah; null = harga tidak ditampilkan. */
+  price: number | null;
+  /** Hanya http/https; null = tombol Beli disembunyikan. */
+  buy_url: string | null;
+  shades: Shade[];
+}
+
+export interface Catalog {
+  catalog_version: 1;
+  theme: CatalogTheme;
+  categories: Category[];
+  brands: Brand[];
+  products: Product[];
+}
+
+/** Pilihan shade aktif satu kategori. */
+export interface Selection {
+  product_code: string;
+  shade_code: string;
+}

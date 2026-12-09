@@ -1,6 +1,8 @@
 import { MakeupEngine, type EffectCategory, type EngineStats, type LoadEvent } from '@makeup-live/engine';
-import { useEffect, useRef, useState } from 'react';
-import { useSpikeStore, type LayerState } from '../store/spikeStore';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { effectsFor } from '../catalog/select';
+import { useDebugStore } from '../store/debugStore';
+import { useTryOnStore } from '../store/tryOnStore';
 import { LoadingScreen, type BootStage } from './LoadingScreen';
 
 type Status =
@@ -15,16 +17,24 @@ function describeError(e: unknown): string {
     if (e.name === 'NotReadableError') return 'Kamera sedang dipakai aplikasi lain.';
   }
   if (!window.isSecureContext) return 'Kamera hanya bisa dipakai lewat HTTPS.';
+  if (e instanceof Error && e.message.includes('WebGL2')) {
+    return 'Browser ini belum mendukung WebGL2. Coba Chrome atau Safari versi terbaru.';
+  }
   if (e instanceof TypeError) return 'Gagal mengunduh mesin AI. Periksa koneksi internet, lalu coba lagi.';
   return e instanceof Error ? e.message : String(e);
 }
 
+const CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'hair'];
+
+/** Kanvas kamera + engine. Efek mengikuti pilihan katalog di store. */
 export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<MakeupEngine | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
-  const { lipstick, blush, eyeshadow, hair, showLandmarks, hairEvery, setHairLoad, setEngine } = useSpikeStore();
+  const { catalog, selection, compare, setHairLoad, setEngine } = useTryOnStore();
+  const { showLandmarks, hairEvery } = useDebugStore();
+  const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,15 +93,11 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const apply = (category: EffectCategory, l: LayerState): void =>
-      engine.setEffect(category, l.on ? { hex: l.hex, opacity: l.opacity, finish: l.finish } : null);
-    apply('lipstick', lipstick);
-    apply('blush', blush);
-    apply('eyeshadow', eyeshadow);
-    apply('hair', hair);
+    for (const cat of CATEGORIES) engine.setEffect(cat, effects?.[cat] ?? null);
+    engine.setCompare(compare);
     engine.setShowLandmarks(showLandmarks);
     engine.setHairEvery(hairEvery);
-  }, [status, lipstick, blush, eyeshadow, hair, showLandmarks, hairEvery]);
+  }, [status, effects, compare, showLandmarks, hairEvery]);
 
   return (
     <div className="camera">

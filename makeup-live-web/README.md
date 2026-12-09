@@ -8,7 +8,7 @@ Plan: `../plan/overview.md` dan `../plan/poc-plan.md` (folder `project/makeup-li
 
 ```
 packages/engine/   @makeup-live/engine — kamera → MediaPipe → WebGL; tidak mengenal brand/katalog
-apps/web/          aplikasi React + Vite (saat ini: halaman uji Fase 0–1)
+apps/web/          aplikasi React + Vite; katalog di apps/web/public/catalogs/*.json (?catalog=<nama>)
 scripts/           vendor-mediapipe.mjs (wasm + model, SHA-256 dikunci), dev-https.mjs (uji dari HP)
 ```
 
@@ -68,3 +68,17 @@ Tekan **Analisis bentuk wajah**, lihat lurus ke kamera ±2 detik.
 Catat baris metrik kecil di bawah kartu (P/L, dahi, rahang, dagu) per orang beserta bentuk wajah yang "seharusnya". Data ini dipakai menyetel ambang `FACE_SHAPE_RULES`.
 
 Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
+
+## Mode debug
+
+Tambahkan `?debug=1` di URL untuk menampilkan fps, waktu deteksi, toggle **Titik wajah**, dan frekuensi segmentasi rambut. Semua tabel uji di atas memakai mode ini. Bisa digabung: `?catalog=demo&debug=1`.
+
+### Uji Fase 3 (aplikasi)
+
+| Uji | Target |
+|---|---|
+| Pengguna baru tanpa penjelasan | Buka link → izinkan kamera → Lipstik → brand → shade → tambah blush & rambut → bandingkan → foto dibagikan ke WhatsApp |
+| Tahan "bandingkan" | Makeup hilang selama ditahan, kembali saat dilepas |
+| Ambil foto | Hasil tidak terbalik (sama seperti di layar), ada watermark kecil |
+| Tolak izin kamera | Pesan jelas + tombol coba lagi |
+| Desktop / tablet | Panel di samping, semua tab terlihat |

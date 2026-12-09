@@ -121,17 +121,20 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 3 — Aplikasi web
 
-- [ ] Loader katalog JSON (skema di [`overview.md` §4](overview.md)) + validasi. Katalog rusak → pesan jelas, bukan layar kosong.
-- [ ] Layar izin kamera + pernyataan privasi singkat ("video tidak dikirim ke mana pun").
-- [ ] Layout mobile: kamera fullscreen, panel bawah (tab kategori, chip brand, swatch shade geser horizontal).
-- [ ] Layout desktop/tablet: kamera di tengah, panel di samping.
-- [ ] Info shade: nama, produk, harga, tombol "Beli".
-- [ ] Before/after (tahan tombol atau slider).
-- [ ] Snapshot: canvas → PNG dengan watermark kecil nama app → `navigator.share` (fallback unduh).
-- [ ] Tema dari katalog (`theme.primary_color`, logo).
-- [ ] Label "Demo / Showcase" di `<title>`, header, dan footer + disclaimer "Merek dan produk milik pemiliknya masing-masing; aplikasi ini tidak berafiliasi".
-- [ ] `?catalog=<nama>` untuk memilih file katalog. Halaman katalog privat diberi `noindex`.
-- [ ] Penanganan error: kamera ditolak, tidak ada kamera, browser tidak mendukung WebGL2.
+> **Status 9 Des 2026 — selesai di kode, menunggu uji di HP.** Alur intro → kamera → kategori → brand → shade → info/Beli → bandingkan → foto sudah diuji di Chrome headless dengan kamera palsu (HP 390×844 dan desktop 1280×800), tanpa error. Katalog `demo.json` masih brand fiktif sementara; diganti di Fase 4. Alat uji lama pindah ke `?debug=1`.
+
+- [x] Loader katalog JSON + validasi (`apps/web/src/catalog/`). Katalog rusak → daftar masalah per path, bukan layar kosong. URL `buy_url`/logo hanya http(s) atau path situs (menolak `javascript:`). Test memastikan semua file di `public/catalogs/` valid.
+- [x] Layar intro + pernyataan privasi; cek HTTPS, dukungan kamera, dan WebGL2 sebelum kamera diminta.
+- [x] Layout mobile: kamera di atas, panel bawah tinggi tetap (tab kategori geser, chip brand, swatch dikelompokkan per produk).
+- [x] Layout desktop/tablet: kamera di tengah, panel 380px di samping.
+- [x] Info shade: nama, brand, produk, finish, harga (Rp), tombol "Beli" (disembunyikan bila `buy_url` kosong).
+- [x] Before/after: tombol "Tahan: bandingkan" (`engine.setCompare`).
+- [x] Snapshot: dicerminkan seperti tampilan, watermark "{app_name} · Demo", `navigator.share` (fallback unduh).
+- [x] Tema dari katalog: `--accent` = `theme.primary_color`, logo, `theme-color`.
+- [x] Label "Demo / Showcase" di `<title>`, intro, top bar, dan panel + disclaimer tidak berafiliasi.
+- [x] `?catalog=<nama>` (hanya `[a-z0-9-]`); katalog selain `demo` diberi `noindex`.
+- [x] Penanganan error: kamera ditolak, tidak ada kamera, kamera dipakai app lain, WebGL2 tidak didukung, katalog gagal dimuat.
+- [x] Tab "Bentuk Wajah" (Fase 2b) masuk panel; hasil tetap tersimpan saat pindah tab.
 
 **E2E:** pengguna baru di HP membuka link → izinkan kamera → pilih Lipstik → brand → shade → efek langsung tampil → tambah blush dan rambut → bandingkan before/after → snapshot dibagikan ke WhatsApp. Semua tanpa penjelasan dari kita.
 

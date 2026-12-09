@@ -1,12 +1,8 @@
-import type { FaceShapeResult } from '@makeup-live/engine';
 import { useEffect, useState } from 'react';
 import { FACE_SHAPE_GUIDE, type StyleTip } from '../data/hairstyles';
-import { useSpikeStore } from '../store/spikeStore';
+import { useTryOnStore } from '../store/tryOnStore';
 
-type ScanState =
-  | { kind: 'idle' }
-  | { kind: 'scanning'; progress: number }
-  | { kind: 'done'; result: FaceShapeResult };
+type ScanState = { kind: 'idle' } | { kind: 'scanning'; progress: number };
 
 type Tab = 'hair' | 'hijab';
 
@@ -25,7 +21,9 @@ function TipList({ tips }: { tips: StyleTip[] }) {
 
 /** Pindai bentuk wajah → rekomendasi gaya rambut & hijab (Fase 2b). */
 export function FaceShapePanel() {
-  const engine = useSpikeStore((s) => s.engine);
+  const engine = useTryOnStore((s) => s.engine);
+  const result = useTryOnStore((s) => s.faceShape);
+  const setResult = useTryOnStore((s) => s.setFaceShape);
   const [scan, setScan] = useState<ScanState>({ kind: 'idle' });
   const [tab, setTab] = useState<Tab>('hair');
 
@@ -37,11 +35,12 @@ export function FaceShapePanel() {
     setScan({ kind: 'scanning', progress: 0 });
     engine
       .scanFaceShape((progress) => setScan({ kind: 'scanning', progress }))
-      .then((result) => setScan({ kind: 'done', result }))
-      .catch(() => setScan({ kind: 'idle' }));
+      .then((r) => setResult(r))
+      .catch(() => {})
+      .finally(() => setScan({ kind: 'idle' }));
   };
 
-  if (scan.kind === 'idle') {
+  if (scan.kind === 'idle' && !result) {
     return (
       <section className="panel__row">
         <button type="button" className="btn btn--small" disabled={!engine} onClick={start}>
@@ -66,7 +65,8 @@ export function FaceShapePanel() {
     );
   }
 
-  const { shape, metrics } = scan.result;
+  if (!result) return null;
+  const { shape, metrics } = result;
   const guide = FACE_SHAPE_GUIDE[shape];
   return (
     <section className="shape-card">
