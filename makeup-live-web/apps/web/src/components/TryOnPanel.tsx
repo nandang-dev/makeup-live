@@ -166,8 +166,8 @@ export function TryOnPanel() {
         </>
       )}
       <p className="disclaimer">
-        Demo / Showcase · Merek dan produk milik pemiliknya masing-masing; aplikasi ini tidak berafiliasi. Video diproses
-        di perangkat Anda dan tidak dikirim ke server.
+        Demo / Showcase · Merek dan produk milik pemiliknya masing-masing; aplikasi ini tidak berafiliasi. Warna dan
+        harga adalah perkiraan, cek di toko resmi. Video diproses di perangkat Anda dan tidak dikirim ke server.
       </p>
     </div>
   );

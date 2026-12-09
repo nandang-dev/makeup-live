@@ -121,7 +121,7 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 3 — Aplikasi web
 
-> **Status 9 Des 2026 — selesai di kode, menunggu uji di HP.** Alur intro → kamera → kategori → brand → shade → info/Beli → bandingkan → foto sudah diuji di Chrome headless dengan kamera palsu (HP 390×844 dan desktop 1280×800), tanpa error. Katalog `demo.json` masih brand fiktif sementara; diganti di Fase 4. Alat uji lama pindah ke `?debug=1`.
+> **Status 9 Des 2026 — selesai di kode, menunggu uji di HP.** Alur intro → kamera → kategori → brand → shade → info/Beli → bandingkan → foto sudah diuji di Chrome headless dengan kamera palsu (HP 390×844 dan desktop 1280×800), tanpa error. Katalog `demo.json` berisi brand lokal nyata sejak Fase 4 (fiktif lama → `fiktif.json`). Alat uji lama pindah ke `?debug=1`.
 
 - [x] Loader katalog JSON + validasi (`apps/web/src/catalog/`). Katalog rusak → daftar masalah per path, bukan layar kosong. URL `buy_url`/logo hanya http(s) atau path situs (menolak `javascript:`). Test memastikan semua file di `public/catalogs/` valid.
 - [x] Layar intro + pernyataan privasi; cek HTTPS, dukungan kamera, dan WebGL2 sebelum kamera diminta.
@@ -142,12 +142,14 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 4 — Konten demo & uji realisme
 
-- [ ] Katalog 3–4 brand lokal nyata dari listing publik (Watsons, Female Daily, toko resmi): nama produk, shade, harga; warna hex diambil dari foto swatch. ≥ 5 produk per kategori wajah (D12).
-- [ ] Palet cat rambut dari produk cat rambut lokal yang dijual di Indonesia.
+> **Status 9 Des 2026 — katalog versi pertama selesai.** Rincian, sumber, dan batasan di [`katalog-demo.md`](katalog-demo.md). Nama produk/shade nyata; hex masih perkiraan; harga hanya bila ada sumber. Katalog fiktif lama disimpan sebagai `fiktif.json` (template prospek).
+
+- [x] Katalog 3–4 brand lokal nyata dari listing publik (Watsons, Female Daily, toko resmi): nama produk, shade, harga; warna hex diambil dari foto swatch. ≥ 5 produk per kategori wajah (D12).
+- [x] Palet cat rambut dari produk cat rambut lokal yang dijual di Indonesia (Miranda, 5 warna gelap–medium).
 - [ ] Kalibrasi warna shade dengan foto swatch referensi di cahaya siang dan lampu ruangan.
 - [ ] Uji pada ≥ 5 orang dengan warna kulit berbeda (terang, kuning langsat, sawo matang, gelap) dan rambut berbeda.
 - [ ] Catat temuan di `project/makeup-live/makeup-live-web/HASIL-POC.md`.
-- [ ] Panduan "demo untuk prospek baru": langkah menyalin katalog, mengganti logo/warna/shade, deploy. Ukur waktunya.
+- [x] Panduan "demo untuk prospek baru" (di `katalog-demo.md`; waktu belum diukur): langkah menyalin katalog, mengganti logo/warna/shade, deploy. Ukur waktunya.
 
 **E2E:** kriteria keberhasilan di [`overview.md` §8](overview.md) terpenuhi, termasuk demo brand baru ≤ 60 menit.
 
