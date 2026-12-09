@@ -30,10 +30,12 @@ const CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow',
 /** Kanvas kamera + engine. Efek mengikuti pilihan katalog di store. */
 export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hair3dCanvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<MakeupEngine | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
   const { catalog, selection, compare, hairAssets, hairstyle, setHairLoad, setEngine, setHairstyle } = useTryOnStore();
+  const { hair3d, hair3dStyle, hair3dColor, setHair3DStyle, setHair3DLoad } = useTryOnStore();
   const { showLandmarks, hairEvery } = useDebugStore();
   const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
 
@@ -72,7 +74,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
     setStatus({ kind: 'loading', stage: 'download', progress: 0 });
     (async () => {
       try {
-        engine = await MakeupEngine.create(canvasRef.current!, { onLoad });
+        engine = await MakeupEngine.create(canvasRef.current!, { onLoad, hair3dCanvas: hair3dCanvasRef.current! });
         if (cancelled) return engine.dispose();
         engine.onStats(onStats);
         engineRef.current = engine;
@@ -124,9 +126,45 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
     };
   }, [status, hairAssets, hairstyle, setHairstyle]);
 
+  // Gaya rambut 3D: three.js + model diunduh saat gaya pertama dipilih.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const asset = hair3d && hair3dStyle ? hair3d.styles.find((s) => s.code === hair3dStyle) : undefined;
+    if (!hair3d || !asset) {
+      void engine.setHair3D(null);
+      setHair3DLoad('idle');
+      return;
+    }
+    let stale = false;
+    setHair3DLoad('loading');
+    engine
+      .setHair3D({
+        modelUrl: asset.src,
+        occluderUrl: hair3d.occluder,
+        color: hair3dColor,
+        offset: asset.offset,
+        scale: asset.scale,
+      })
+      .then(
+        () => !stale && setHair3DLoad('ready'),
+        (e: unknown) => {
+          console.error('[makeup-live] rambut 3D gagal dimuat', e);
+          if (stale) return;
+          setHair3DLoad('error');
+          setHair3DStyle(null);
+        },
+      );
+    return () => {
+      stale = true;
+    };
+  }, [status, hair3d, hair3dStyle, hair3dColor, setHair3DStyle, setHair3DLoad]);
+
+  const live = status.kind === 'running' ? ' camera__canvas--live' : '';
   return (
     <div className="camera">
-      <canvas ref={canvasRef} className={`camera__canvas${status.kind === 'running' ? ' camera__canvas--live' : ''}`} />
+      <canvas ref={canvasRef} className={`camera__canvas${live}`} />
+      <canvas ref={hair3dCanvasRef} className={`camera__canvas camera__canvas--layer${live}`} aria-hidden="true" />
       {status.kind === 'loading' && <LoadingScreen stage={status.stage} progress={status.progress} />}
       {status.kind === 'error' && (
         <div className="camera__overlay camera__overlay--error">

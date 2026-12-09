@@ -9,10 +9,16 @@ export interface FaceSample {
   found: boolean;
   /** x0,y0,x1,y1,... dalam piksel video (origin kiri-atas). Valid hanya bila `found`. */
   points: Float32Array;
+  /**
+   * Pose kepala: matriks 4×4 kolom-mayor dari model wajah kanonik MediaPipe (cm) ke ruang kamera
+   * (kamera perspektif FOV vertikal 63°, melihat ke −Z). null bila tidak tersedia.
+   */
+  pose: Float32Array | null;
 }
 
 export class FaceTracker {
   private readonly points = new Float32Array(FACE_POINT_COUNT * 2);
+  private readonly pose = new Float32Array(16);
 
   private constructor(private readonly lm: FaceLandmarker, readonly delegate: Delegate) {}
 
@@ -24,6 +30,8 @@ export class FaceTracker {
         baseOptions: { modelAssetBuffer: assets.faceModel, delegate: d },
         runningMode: mode,
         numFaces: 1,
+        // Pose kepala untuk rambut 3D; dihitung dari landmark yang sama, biayanya kecil.
+        outputFacialTransformationMatrixes: true,
         minFaceDetectionConfidence: 0.5,
         minFacePresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
@@ -34,22 +42,26 @@ export class FaceTracker {
 
   /** `tMs` harus naik monoton (aturan mode VIDEO MediaPipe). Array `points` dipakai ulang antar panggilan. */
   detect(video: HTMLVideoElement, tMs: number): FaceSample {
-    return this.toSample(this.lm.detectForVideo(video, tMs).faceLandmarks[0], video.videoWidth, video.videoHeight);
+    const r = this.lm.detectForVideo(video, tMs);
+    return this.toSample(r.faceLandmarks[0], video.videoWidth, video.videoHeight, r.facialTransformationMatrixes?.[0]?.data);
   }
 
   /** Hanya untuk tracker mode IMAGE. */
   detectImage(image: HTMLCanvasElement): FaceSample {
-    return this.toSample(this.lm.detect(image).faceLandmarks[0], image.width, image.height);
+    const r = this.lm.detect(image);
+    return this.toSample(r.faceLandmarks[0], image.width, image.height, r.facialTransformationMatrixes?.[0]?.data);
   }
 
-  private toSample(face: { x: number; y: number }[] | undefined, w: number, h: number): FaceSample {
-    if (!face || face.length < FACE_POINT_COUNT) return { found: false, points: this.points };
+  private toSample(face: { x: number; y: number }[] | undefined, w: number, h: number, pose?: number[]): FaceSample {
+    if (!face || face.length < FACE_POINT_COUNT) return { found: false, points: this.points, pose: null };
     for (let i = 0; i < FACE_POINT_COUNT; i++) {
       const p = face[i]!;
       this.points[i * 2] = p.x * w;
       this.points[i * 2 + 1] = p.y * h;
     }
-    return { found: true, points: this.points };
+    const hasPose = pose?.length === 16;
+    if (hasPose) this.pose.set(pose);
+    return { found: true, points: this.points, pose: hasPose ? this.pose : null };
   }
 
   close(): void {

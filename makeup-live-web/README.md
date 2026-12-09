@@ -23,6 +23,7 @@ scripts/           vendor-mediapipe.mjs (wasm + model, SHA-256 dikunci), dev-htt
 | `npm run typecheck` | Cek tipe engine + web |
 | `npm test` | Unit test (Vitest) |
 | `npm run build` | Build statis ke `apps/web/dist/` |
+| `npm run hair3d -- <koleksi.glb>` | Pecah koleksi rambut 3D jadi GLB per gaya + manifest di `apps/web/public/models/hair3d/` |
 
 ## Uji Fase 0 di HP
 
@@ -68,6 +69,16 @@ Tekan **Analisis bentuk wajah**, lihat lurus ke kamera ±2 detik.
 Catat baris metrik kecil di bawah kartu (P/L, dahi, rahang, dagu) per orang beserta bentuk wajah yang "seharusnya". Data ini dipakai menyetel ambang `FACE_SHAPE_RULES`.
 
 Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
+
+## Rambut 3D
+
+- Panel **Bentuk Wajah → Coba gaya rambut 3D** memakai `apps/web/public/models/hair3d/manifest.json`. Bila manifest ini ada, panel 2D (`?tool=hair`) tidak ditampilkan.
+- Model rambut ditempel ke kepala lewat matriks pose Face Landmarker (`outputFacialTransformationMatrixes`) dan dirender three.js di kanvas kedua di atas video. three.js dimuat dinamis, hanya saat gaya 3D pertama dipilih (±160 KB gzip).
+- Kepala penghalang (dari kepala dasar koleksi) dan kotak badan di bawah dagu hanya menulis depth, sehingga rambut di belakang kepala atau punggung tertutup.
+- Aset saat ini: "FREE 21 Realtime man Hairstyles collection" oleh Vincent Page, **CC BY 4.0**. Atribusi wajib tampil di panel (diambil dari manifest).
+- Skrip `scripts/hair3d-extract.mjs` disesuaikan dengan tata letak koleksi itu (kepala berjajar di grid, satuan meter). Koleksi lain perlu menyesuaikan konstanta `GRID_*`, `NOSE_*`.
+- Model meleset untuk satu gaya: isi `offset` (cm, `[x, y, z]`) atau `scale` pada entri gaya di manifest.
+- Mode debug → **Landmark** juga menampilkan kepala penghalang sebagai kerangka hijau, untuk mengecek kecocokan pose.
 
 ## Mode debug
 

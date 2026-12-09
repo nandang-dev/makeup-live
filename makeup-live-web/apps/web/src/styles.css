@@ -57,6 +57,9 @@ body { overscroll-behavior: none; }
 }
 .camera__overlay--error { color: #ffb4c4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
 
+/* Lapisan rambut 3D: tepat di atas kanvas utama (ukuran intrinsik & cermin sama). */
+.camera__canvas--layer { position: absolute; inset: 0; pointer-events: none; }
+
 /* Kamera muncul halus setelah frame pertama siap */
 .camera__canvas { opacity: 0; transition: opacity 400ms ease; }
 .camera__canvas--live { opacity: 1; }
