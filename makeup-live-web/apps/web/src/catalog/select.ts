@@ -4,6 +4,23 @@ import type { Brand, Catalog, CategoryCode, Product, Selection, Shade } from './
 
 export type SelectionMap = Partial<Record<CategoryCode, Selection>>;
 
+/** Penyesuaian pengguna per kategori: pengali opacity shade dan luas area (1 = bawaan). */
+export interface Adjust {
+  intensity: number;
+  area: number;
+}
+export type AdjustMap = Partial<Record<CategoryCode, Adjust>>;
+export const DEFAULT_ADJUST: Adjust = { intensity: 1, area: 1 };
+/** Batas slider; di luar ini efek jadi tidak wajar (terlalu tipis/luas). */
+export const INTENSITY_RANGE = { min: 0.2, max: 1.5 } as const;
+export const AREA_RANGE = { min: 0.5, max: 1.5 } as const;
+/** Kategori yang punya pengaturan area (rambut hanya intensitas). */
+export function hasArea(category: CategoryCode): boolean {
+  return category !== 'hair';
+}
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
 export function findShade(catalog: Catalog, sel: Selection): { product: Product; shade: Shade } | null {
   const product = catalog.products.find((p) => p.code === sel.product_code);
   const shade = product?.shades.find((s) => s.code === sel.shade_code);
@@ -36,16 +53,31 @@ export function searchProducts(catalog: Catalog, products: Product[], query: str
 
 const EFFECT_CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'eyebrow', 'hair'];
 
-/** Parameter engine untuk setiap kategori (null = efek dilepas). Pilihan yang tidak ada di katalog diabaikan. */
-export function effectsFor(catalog: Catalog, selection: SelectionMap): Record<EffectCategory, EffectParams | null> {
+/**
+ * Parameter engine untuk setiap kategori (null = efek dilepas). Pilihan yang tidak ada di katalog diabaikan.
+ * `adjust` mengalikan opacity shade (dibatasi ≤ 1) dan menentukan luas area.
+ */
+export function effectsFor(
+  catalog: Catalog,
+  selection: SelectionMap,
+  adjust: AdjustMap = {},
+): Record<EffectCategory, EffectParams | null> {
   const out = {} as Record<EffectCategory, EffectParams | null>;
   for (const cat of EFFECT_CATEGORIES) {
     const sel = selection[cat];
     const found = sel ? findShade(catalog, sel) : null;
-    out[cat] =
-      found && found.product.category_code === cat
-        ? { hex: found.shade.hex, opacity: found.shade.opacity, finish: found.shade.finish }
-        : null;
+    if (!found || found.product.category_code !== cat) {
+      out[cat] = null;
+      continue;
+    }
+    const a = adjust[cat] ?? DEFAULT_ADJUST;
+    const intensity = clamp(a.intensity, INTENSITY_RANGE.min, INTENSITY_RANGE.max);
+    out[cat] = {
+      hex: found.shade.hex,
+      opacity: Math.min(1, found.shade.opacity * intensity),
+      finish: found.shade.finish,
+      area: clamp(a.area, AREA_RANGE.min, AREA_RANGE.max),
+    };
   }
   return out;
 }

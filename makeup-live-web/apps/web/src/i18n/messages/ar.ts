@@ -97,6 +97,13 @@ export const ar: Messages = {
     other:
       '{category} بلمسة {finishes} من {brand} في {n} لون. جرّبيها مباشرةً على الكاميرا، ثم تحقّقي من الألوان الحقيقية في المتجر الرسمي.',
   },
+  'adjust.intensity': 'الكثافة',
+  'adjust.area.lipstick': 'حدود الشفاه',
+  'adjust.area.blush': 'المساحة',
+  'adjust.area.eyeshadow': 'الارتفاع',
+  'adjust.area.eyebrow': 'السُمك',
+  'adjust.percent': '{pct}٪',
+  'adjust.reset': 'إعادة الضبط',
   'finish.matte': 'مطفأة',
   'finish.satin': 'ساتان',
   'finish.glossy': 'لامعة',

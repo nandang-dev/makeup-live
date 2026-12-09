@@ -112,4 +112,32 @@ describe('face geometry', () => {
     expect(Math.max(...val)).toBe(1);
     expect(Math.min(...val)).toBe(0.5);
   });
+
+  it('area: blush membesar, eyeshadow naik, alis menebal', () => {
+    const p = syntheticFace();
+    const [r1] = cheekEllipses(p);
+    const [r2] = cheekEllipses(p, 1.4);
+    expect(r2.rx).toBeCloseTo(r1.rx * 1.4);
+    expect(r2.ry).toBeCloseTo(r1.ry * 1.4);
+
+    const top = (pos: Float32Array): number => {
+      let m = Infinity;
+      for (let i = 1; i < pos.length; i += 2) m = Math.min(m, pos[i]!);
+      return m;
+    };
+    expect(top(eyeshadowMesh(p, undefined, 1.4).pos)).toBeLessThan(top(eyeshadowMesh(p).pos));
+    // Dibatasi supaya tidak pernah menyentuh alis (y = 215), seluas apa pun area-nya.
+    expect(top(eyeshadowMesh(p, undefined, 5).pos)).toBeGreaterThan(215);
+
+    const span = (pos: Float32Array): number => {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 1; i < pos.length; i += 2) {
+        lo = Math.min(lo, pos[i]!);
+        hi = Math.max(hi, pos[i]!);
+      }
+      return hi - lo;
+    };
+    expect(span(browMesh(p, undefined, 1.5).pos)).toBeCloseTo(span(browMesh(p).pos) * 1.5);
+  });
 });

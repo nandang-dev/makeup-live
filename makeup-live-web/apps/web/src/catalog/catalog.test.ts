@@ -138,9 +138,22 @@ describe('select', () => {
       lipstick: { product_code: 'a-lip', shade_code: 'red' },
       blush: { product_code: 'b-blush', shade_code: 'tidak-ada' },
     });
-    expect(fx.lipstick).toEqual({ hex: '#9B1B30', opacity: 0.85, finish: 'glossy' });
+    expect(fx.lipstick).toEqual({ hex: '#9B1B30', opacity: 0.85, finish: 'glossy', area: 1 });
     expect(fx.blush).toBeNull();
     expect(fx.hair).toBeNull();
+  });
+
+  it('intensitas & area: opacity dikali (maks 1), nilai di luar batas dipotong', () => {
+    const sel = { lipstick: { product_code: 'a-lip', shade_code: 'red' } };
+    expect(effectsFor(c, sel, { lipstick: { intensity: 0.5, area: 1.2 } }).lipstick).toMatchObject({
+      opacity: 0.425,
+      area: 1.2,
+    });
+    expect(effectsFor(c, sel, { lipstick: { intensity: 9, area: 9 } }).lipstick).toMatchObject({ opacity: 1, area: 1.5 });
+    expect(effectsFor(c, sel, { lipstick: { intensity: 0, area: 0 } }).lipstick).toMatchObject({
+      opacity: 0.85 * 0.2,
+      area: 0.5,
+    });
   });
 
   it('pilihan produk dari kategori lain tidak dipasang', () => {

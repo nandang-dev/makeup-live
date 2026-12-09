@@ -291,6 +291,12 @@ body { overscroll-behavior: none; }
 .product-detail__desc { margin: 0; font-size: 0.85rem; line-height: 1.45; color: var(--muted); }
 .product-detail__shades { display: flex; flex-direction: column; gap: 8px; }
 .product-detail__shade-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 0.85rem; font-weight: 600; }
+.adjust { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.adjust__row { display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 8px; font-size: 0.82rem; }
+.adjust__label { color: var(--muted); }
+.adjust__row input { width: 100%; accent-color: var(--accent); }
+.adjust__value { text-align: end; font-variant-numeric: tabular-nums; font-size: 0.78rem; }
+.adjust__reset { align-self: flex-end; font-size: 0.78rem; }
 .shade-grid { display: flex; flex-wrap: wrap; gap: 10px; padding: 2px; }
 
 /* Tablet/desktop: kamera di tengah, panel di samping */

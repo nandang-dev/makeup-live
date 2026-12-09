@@ -79,7 +79,8 @@ const BLUSH_TILT = Math.tan((15 * Math.PI) / 180);
  * Lebar tiap sisi diukur dari pusat pipi ke tepi wajah sisi itu, jadi saat kepala menoleh
  * pipi yang menjauh ikut menyempit (perspektif) tanpa perlu estimasi pose 3D.
  */
-export function cheekEllipses(points: Float32Array): [CheekEllipse, CheekEllipse] {
+/** `area` memperbesar/memperkecil elips blush (1 = bawaan). */
+export function cheekEllipses(points: Float32Array, area = 1): [CheekEllipse, CheekEllipse] {
   const fw = faceWidth(points);
   const roll = headRoll(points);
   const cos = Math.cos(roll);
@@ -92,8 +93,8 @@ export function cheekEllipses(points: Float32Array): [CheekEllipse, CheekEllipse
     const ly = -BLUSH_TILT / norm;
     const dir: Vec2 = [lx * cos - ly * sin, lx * sin + ly * cos];
     const base = lerp(pt(points, apple), pt(points, bone), 0.35);
-    const rx = Math.max(1, dist(base, pt(points, edge)) * 0.6);
-    const ry = Math.max(1, fw * 0.075);
+    const rx = Math.max(1, dist(base, pt(points, edge)) * 0.6 * area);
+    const ry = Math.max(1, fw * 0.075 * area);
     return { cx: base[0] + dir[0] * rx * 0.2, cy: base[1] + dir[1] * rx * 0.2, rx, ry, dir };
   };
 
@@ -128,6 +129,7 @@ export const EYESHADOW_VERTS = 2 * (SHADOW_ROWS.length - 1) * (UPPER_LID_R.lengt
 export function eyeshadowMesh(
   points: Float32Array,
   out?: { pos: Float32Array; val: Float32Array },
+  area = 1,
 ): { pos: Float32Array; val: Float32Array } {
   const pos = out && out.pos.length >= EYESHADOW_VERTS * 2 ? out.pos : new Float32Array(EYESHADOW_VERTS * 2);
   const val = out && out.val.length >= EYESHADOW_VERTS ? out.val : new Float32Array(EYESHADOW_VERTS);
@@ -146,8 +148,9 @@ export function eyeshadowMesh(
   ] as const) {
     const n = lid.length;
     // grid[r][k]: baris r (bulu mata → atas), kolom k (luar → dalam)
+    // `area` menaikkan/menurunkan batas atas gradasi (dibatasi supaya tidak menyentuh alis).
     const grid: Vec2[][] = SHADOW_ROWS.map(({ h }) =>
-      lid.map((idx, k) => lerp(pt(points, idx), polylineAt(points, brow, k / (n - 1)), h)),
+      lid.map((idx, k) => lerp(pt(points, idx), polylineAt(points, brow, k / (n - 1)), Math.min(h * area, 0.92))),
     );
     for (let r = 0; r < SHADOW_ROWS.length - 1; r++) {
       const v0 = SHADOW_ROWS[r]!.v;
@@ -182,13 +185,17 @@ export const BROW_VERTS = 2 * (BROW_UPPER_R.length - 1) * 6;
 export function browMesh(
   points: Float32Array,
   out?: { pos: Float32Array; val: Float32Array },
+  area = 1,
 ): { pos: Float32Array; val: Float32Array } {
   const pos = out && out.pos.length >= BROW_VERTS * 2 ? out.pos : new Float32Array(BROW_VERTS * 2);
   const val = out && out.val.length >= BROW_VERTS ? out.val : new Float32Array(BROW_VERTS);
   let v = 0;
-  const push = (i: number, value: number): void => {
-    pos[v * 2] = points[i * 2]!;
-    pos[v * 2 + 1] = points[i * 2 + 1]!;
+  // `area` menebalkan/menipiskan pita alis dari garis tengahnya.
+  const push = (i: number, other: number, value: number): void => {
+    const mx = (points[i * 2]! + points[other * 2]!) / 2;
+    const my = (points[i * 2 + 1]! + points[other * 2 + 1]!) / 2;
+    pos[v * 2] = mx + (points[i * 2]! - mx) * area;
+    pos[v * 2 + 1] = my + (points[i * 2 + 1]! - my) * area;
     val[v] = value;
     v++;
   };
@@ -199,12 +206,12 @@ export function browMesh(
     for (let k = 0; k < up.length - 1; k++) {
       const s0 = BROW_STRENGTH[k]!;
       const s1 = BROW_STRENGTH[k + 1]!;
-      push(up[k]!, s0);
-      push(up[k + 1]!, s1);
-      push(lo[k + 1]!, s1);
-      push(up[k]!, s0);
-      push(lo[k + 1]!, s1);
-      push(lo[k]!, s0);
+      push(up[k]!, lo[k]!, s0);
+      push(up[k + 1]!, lo[k + 1]!, s1);
+      push(lo[k + 1]!, up[k + 1]!, s1);
+      push(up[k]!, lo[k]!, s0);
+      push(lo[k + 1]!, up[k + 1]!, s1);
+      push(lo[k]!, up[k]!, s0);
     }
   }
   return { pos, val };
