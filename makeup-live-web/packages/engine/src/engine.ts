@@ -9,6 +9,7 @@ import { FaceTracker, FACE_POINT_COUNT } from './tracking/faceTracker';
 import { HairSegmenter, type HairMask } from './tracking/hairSegmenter';
 import { OneEuroArray } from './tracking/oneEuro';
 import { PoseSmoother } from './tracking/poseSmoother';
+import { smoothMask } from './tracking/maskSmooth';
 import { loadVision, type VisionAssets } from './tracking/vision';
 import type { EffectCategory, EffectParams, EngineStats, LoadEvent } from './types';
 
@@ -86,6 +87,8 @@ export class MakeupEngine {
   private background: BackgroundParams['kind'] | null = null;
   /** Mask orang frame sebelumnya, untuk meredam kedip di tepi. */
   private personPrev: Uint8Array | null = null;
+  /** Mask rambut frame sebelumnya (saat rambut 3D aktif), untuk meredam kedip area "botak". */
+  private hairPrev: Uint8Array | null = null;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -374,13 +377,15 @@ export class MakeupEngine {
       newHairMask = this.hair.segment(video, ts);
       this.statHairMs += performance.now() - h0;
       this.statHairFrames++;
+      if (newHairMask && this.hair3dActive) this.hairPrev = smoothMask(newHairMask.data, this.hairPrev);
+      else this.hairPrev = null;
       if (newHairMask) this.lastHairMask = newHairMask;
     }
 
     let newPersonMask: HairMask | null = null;
     if (this.background && this.person && this.frameNo % this.hairEvery === 0) {
       newPersonMask = this.person.segment(video, ts);
-      if (newPersonMask) this.smoothPerson(newPersonMask.data);
+      if (newPersonMask) this.personPrev = smoothMask(newPersonMask.data, this.personPrev);
     }
 
     const lipFx = this.effects.get('lipstick');
@@ -434,17 +439,6 @@ export class MakeupEngine {
     const m = overlayTransform(ov.anchors, points);
     if (!m) return null;
     return { corners: overlayCorners(m, ov.width, ov.height), tint: ov.tint, shade: this.roomShade() };
-  }
-
-  /** Rata-rata bergerak dengan frame sebelumnya: tepi tidak berkedip, tetap cukup cepat mengikuti gerak. */
-  private smoothPerson(d: Uint8Array): void {
-    const prev = this.personPrev;
-    if (prev && prev.length === d.length) {
-      for (let i = 0; i < d.length; i++) d[i] = (d[i]! * 3 + prev[i]! * 2) / 5;
-      prev.set(d);
-    } else {
-      this.personPrev = d.slice();
-    }
   }
 
   /** Ruangan gelap → overlay/rambut ikut lebih gelap supaya tidak "menyala" di atas video. */

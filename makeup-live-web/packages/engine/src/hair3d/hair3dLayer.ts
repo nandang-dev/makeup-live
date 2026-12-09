@@ -3,7 +3,6 @@
 // Kepala & badan tak terlihat (hanya menulis depth) menutupi rambut yang seharusnya ada di belakangnya.
 // Modul ini dimuat dinamis supaya three.js tidak ikut bundle utama bila rambut 3D tidak dipakai.
 import {
-  BoxGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
@@ -21,6 +20,8 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
   Vector2,
+  Vector3,
+  Vector4,
   type Material,
   type Object3D,
 } from 'three';
@@ -47,11 +48,12 @@ const MP_NEAR = 1;
 const MP_FAR = 10000;
 
 /**
- * Badan kasar di bawah dagu (ruang kanonik, cm): rambut panjang yang jatuh di punggung tertutup,
- * rambut yang jatuh ke depan bahu (z > −2) tetap terlihat.
+ * Badan di bawah dagu (ruang kanonik, cm): rambut yang jatuh di belakang leher/punggung memudar
+ * (dulu kotak penghalang depth, yang memotong helaian jadi bentuk kotak di sekitar rahang).
+ * Rambut yang jatuh ke depan bahu (z > 0) tetap terlihat. Rentang = [hilang penuh, mulai pudar].
  */
-const BODY_MIN: [number, number, number] = [-35, -90, -45];
-const BODY_MAX: [number, number, number] = [35, -7, -2];
+const BODY_FADE_Y = [-11, -7] as const;
+const BODY_FADE_Z = [-4, 0] as const;
 
 /**
  * Oklusi 2,5D dari siluet pengguna sendiri (landmark tiap frame), karena kepala penghalang generik
@@ -66,6 +68,16 @@ const Z_CUT_NECK = -0.5;
 const NECK_LENGTH = 1.3;
 /** Mask oklusi dibuat di resolusi lebih kecil; cukup untuk tepi siluet. */
 const OCC_SCALE = 0.5;
+/** Blur tepi mask oklusi, relatif terhadap lebar wajah: rambut memudar di tepi pipi, bukan terpotong. */
+const OCC_FEATHER = 0.035;
+/** Lebar transisi bidang potong (cm kanonik) supaya batas depan/belakang juga lembut. */
+const Z_CUT_SOFT = 1.2;
+/**
+ * Elips kepala kanonik (pusat, jari-jari cm) untuk bayangan dalam (ambient occlusion) sederhana:
+ * lapisan rambut yang dekat kulit kepala lebih gelap, sehingga rambut punya kedalaman.
+ */
+const HEAD_CENTER = [0, 2, -3] as const;
+const HEAD_RADII = [8.5, 11, 10.5] as const;
 
 /** Pseudo-acak deterministik (tekstur sama tiap kali dibuat). */
 function rng(seed: number): () => number {
@@ -97,13 +109,14 @@ function strandTexture(): CanvasTexture {
   const colAlpha = new Float32Array(w);
   const colPhase = new Float32Array(w);
   for (let x = 0; x < w; ) {
-    const width = 1 + Math.floor(rand() * 4);
-    const lum = 0.45 + 0.55 * rand() ** 0.7;
-    const gap = rand() < 0.16;
+    // Helaian lebih lebar & kontras rendah: terlihat seperti rambut halus, bukan serat tajam.
+    const width = 2 + Math.floor(rand() * 5);
+    const lum = 0.72 + 0.28 * rand() ** 0.7;
+    const gap = rand() < 0.06;
     const phase = rand() * Math.PI * 2;
     for (let k = 0; k < width && x < w; k++, x++) {
-      colLum[x] = lum * (k === 0 || k === width - 1 ? 0.85 : 1);
-      colAlpha[x] = gap ? 0.15 + 0.3 * rand() : 1;
+      colLum[x] = lum * (k === 0 || k === width - 1 ? 0.93 : 1);
+      colAlpha[x] = gap ? 0.4 + 0.3 * rand() : 1;
       colPhase[x] = phase;
     }
   }
@@ -111,7 +124,7 @@ function strandTexture(): CanvasTexture {
     const v = y / h;
     for (let x = 0; x < w; x++) {
       // Variasi pelan sepanjang helaian supaya tidak terlihat seperti garis lurus sempurna.
-      const wave = 0.9 + 0.1 * Math.sin(v * Math.PI * 4 + colPhase[x]!);
+      const wave = 0.95 + 0.05 * Math.sin(v * Math.PI * 4 + colPhase[x]!);
       const l = Math.min(1, colLum[x]! * wave);
       const i = (y * w + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(l * 255);
@@ -119,7 +132,15 @@ function strandTexture(): CanvasTexture {
     }
   }
   ctx.putImageData(img, 0, 0);
-  const tex = new CanvasTexture(canvas);
+  // Haluskan melintang helaian sedikit supaya tidak berkilau/berkedip saat diperkecil.
+  const soft = document.createElement('canvas');
+  soft.width = w;
+  soft.height = h;
+  const sctx = soft.getContext('2d')!;
+  sctx.filter = 'blur(0.7px)';
+  sctx.drawImage(canvas, 0, 0);
+  // Browser tanpa ctx.filter (Safari lama) cukup menyalin apa adanya.
+  const tex = new CanvasTexture(soft);
   tex.wrapS = tex.wrapT = RepeatWrapping;
   tex.colorSpace = SRGBColorSpace;
   return tex;
@@ -139,13 +160,14 @@ export class Hair3DLayer {
     alphaTest: 0.5,
     // Dengan MSAA, tepi celah helaian jadi halus (bukan bergerigi seperti alphaTest biasa).
     alphaToCoverage: true,
-    roughness: 0.42,
+    roughness: 0.5,
     metalness: 0,
+    specularIntensity: 0.6,
     // Kilau memanjang sepanjang helaian (V), seperti pantulan rambut asli.
-    anisotropy: 0.85,
+    anisotropy: 0.8,
     anisotropyRotation: Math.PI / 2,
-    sheen: 0.25,
-    sheenRoughness: 0.4,
+    sheen: 0.15,
+    sheenRoughness: 0.5,
     side: DoubleSide,
   });
   // Dua sisi: arah segitiga kepala dasar tidak dijamin, dan yang harus tercatat di depth adalah
@@ -171,6 +193,10 @@ export class Hair3DLayer {
     uWorldToCanon: { value: new Matrix4() },
     uZCutFace: { value: Z_CUT_FACE },
     uZCutNeck: { value: Z_CUT_NECK },
+    uZCutSoft: { value: Z_CUT_SOFT },
+    uHeadCenter: { value: new Vector3(...HEAD_CENTER) },
+    uHeadRadii: { value: new Vector3(...HEAD_RADII) },
+    uBodyFade: { value: new Vector4(BODY_FADE_Y[0], BODY_FADE_Y[1], BODY_FADE_Z[0], BODY_FADE_Z[1]) },
   };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -191,14 +217,33 @@ export class Hair3DLayer {
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform sampler2D uOccMask;\nuniform vec2 uViewport;\nuniform float uZCutFace;\nuniform float uZCutNeck;\nvarying vec3 vCanon;',
+          [
+            '#include <common>',
+            'uniform sampler2D uOccMask;',
+            'uniform vec2 uViewport;',
+            'uniform float uZCutFace;',
+            'uniform float uZCutNeck;',
+            'uniform float uZCutSoft;',
+            'uniform vec3 uHeadCenter;',
+            'uniform vec3 uHeadRadii;',
+            'uniform vec4 uBodyFade;',
+            'varying vec3 vCanon;',
+          ].join('\n'),
         )
         .replace(
-          '#include <clipping_planes_fragment>',
+          '#include <alphatest_fragment>',
           [
-            '#include <clipping_planes_fragment>',
+            // Oklusi lembut: mask diburamkan dan bidang potong diberi transisi, lalu alpha dikurangi
+            // (alphaToCoverage mengubahnya jadi tepi halus), bukan discard keras.
             'vec2 occ = texture2D(uOccMask, gl_FragCoord.xy / uViewport).rg;',
-            'if ((occ.r > 0.5 && vCanon.z < uZCutFace) || (occ.g > 0.5 && vCanon.z < uZCutNeck)) discard;',
+            'float behindFace = 1.0 - smoothstep(uZCutFace - uZCutSoft, uZCutFace + uZCutSoft, vCanon.z);',
+            'float behindNeck = 1.0 - smoothstep(uZCutNeck - uZCutSoft, uZCutNeck + uZCutSoft, vCanon.z);',
+            'float behindBody = (1.0 - smoothstep(uBodyFade.x, uBodyFade.y, vCanon.y)) * (1.0 - smoothstep(uBodyFade.z, uBodyFade.w, vCanon.z));',
+            'diffuseColor.a *= 1.0 - max(max(occ.r * behindFace, occ.g * behindNeck), behindBody);',
+            // Bayangan dalam: dekat kulit kepala lebih gelap.
+            'float headDist = length((vCanon - uHeadCenter) / uHeadRadii);',
+            'diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.85, 1.25, headDist));',
+            '#include <alphatest_fragment>',
           ].join('\n'),
         );
     };
@@ -210,12 +255,6 @@ export class Hair3DLayer {
     this.key.position.set(0, 80, 40);
     this.scene.add(this.hemi, this.key);
 
-    const body = new Mesh(
-      new BoxGeometry(BODY_MAX[0] - BODY_MIN[0], BODY_MAX[1] - BODY_MIN[1], BODY_MAX[2] - BODY_MIN[2]),
-      this.hiddenMat,
-    );
-    body.position.set((BODY_MIN[0] + BODY_MAX[0]) / 2, (BODY_MIN[1] + BODY_MAX[1]) / 2, (BODY_MIN[2] + BODY_MAX[2]) / 2);
-    this.addOccluder(body);
   }
 
   /** Pasang gaya (null = lepas). Resolve setelah model termuat; gaya yang keburu diganti diabaikan. */
@@ -334,6 +373,9 @@ export class Hair3DLayer {
       const px = (i: number) => points[i * 2]! * k;
       const py = (i: number) => points[i * 2 + 1]! * k;
       ctx.globalCompositeOperation = 'lighter';
+      // Tepi siluet diburamkan sebanding ukuran wajah (jauh/dekat kamera sama lembutnya).
+      const faceW = Math.hypot(px(454) - px(234), py(454) - py(234));
+      ctx.filter = `blur(${Math.max(1, faceW * OCC_FEATHER).toFixed(1)}px)`;
 
       ctx.fillStyle = '#ff0000';
       ctx.beginPath();
@@ -357,6 +399,7 @@ export class Hair3DLayer {
       ctx.lineTo(inset(0.1, ax, bx) + dx * NECK_LENGTH, inset(0.1, ay, by) + dy * NECK_LENGTH);
       ctx.closePath();
       ctx.fill();
+      ctx.filter = 'none';
     }
     this.occTex.needsUpdate = true;
   }

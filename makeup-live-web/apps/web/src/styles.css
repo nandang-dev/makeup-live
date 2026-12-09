@@ -355,7 +355,9 @@ body { overscroll-behavior: none; }
   background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
   pointer-events: none;
 }
-.topbar__name { font-weight: 700; font-size: 1.05rem; }
+.topbar__name { font-weight: 700; font-size: 1.05rem; white-space: nowrap; }
+/* Layar sempit: label demo tetap satu baris (tidak menumpuk di samping nama app). */
+.topbar .demo-badge { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .topbar__logo { height: 28px; width: auto; }
 .topbar__end { margin-inline-start: auto; pointer-events: auto; }
 
