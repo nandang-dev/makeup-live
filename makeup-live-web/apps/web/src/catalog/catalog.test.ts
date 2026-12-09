@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { catalogNameFrom, DEFAULT_CATALOG } from './load';
-import { brandsInCategory, effectsFor, formatPrice, productsFor } from './select';
+import { brandsInCategory, effectsFor, formatPrice, productsFor, searchProducts } from './select';
 import { CatalogError, isSafeUrl, validateCatalog } from './validate';
 
 function sample(): Record<string, unknown> {
@@ -22,6 +22,8 @@ function sample(): Record<string, unknown> {
         brand_code: 'a',
         category_code: 'lipstick',
         name: 'Lip A',
+        description: '  Lip cream ringan.  ',
+        image_url: '/products/a-lip.webp',
         price: 89000,
         buy_url: 'https://example.com/a',
         shades: [{ code: 'red', name: 'Red', hex: '#9B1B30', opacity: 0.85, finish: 'glossy' }],
@@ -54,6 +56,20 @@ describe('validateCatalog', () => {
     expect(c.categories.map((x) => x.code)).toEqual(['lipstick', 'blush']);
     expect(c.products[1]!.shades[0]!.finish).toBe('matte');
     expect(c.products[1]!.buy_url).toBeNull();
+  });
+
+  it('deskripsi & foto produk opsional; URL foto berbahaya ditolak', () => {
+    const c = validateCatalog(sample());
+    expect(c.products[0]!.description).toBe('Lip cream ringan.');
+    expect(c.products[0]!.image_url).toBe('/products/a-lip.webp');
+    expect(c.products[1]!.description).toBeNull();
+    expect(c.products[1]!.image_url).toBeNull();
+    const raw = sample();
+    (raw.products as Record<string, unknown>[])[1]!.image_url = 'javascript:alert(1)';
+    (raw.products as Record<string, unknown>[])[1]!.description = 42;
+    const issues = issuesOf(raw);
+    expect(issues.some((i) => i.startsWith('products[1].image_url'))).toBe(true);
+    expect(issues.some((i) => i.startsWith('products[1].description'))).toBe(true);
   });
 
   it('mengumpulkan semua masalah dengan path', () => {
@@ -121,6 +137,16 @@ describe('select', () => {
   it('pilihan produk dari kategori lain tidak dipasang', () => {
     const fx = effectsFor(c, { blush: { product_code: 'a-lip', shade_code: 'red' } });
     expect(fx.blush).toBeNull();
+  });
+
+  it('cari produk lewat brand, nama, shade, deskripsi', () => {
+    const all = c.products;
+    expect(searchProducts(c, all, '').map((p) => p.code)).toEqual(['a-lip', 'b-blush']);
+    expect(searchProducts(c, all, 'brand')).toHaveLength(2);
+    expect(searchProducts(c, all, 'blush').map((p) => p.code)).toEqual(['b-blush']);
+    expect(searchProducts(c, all, 'RED').map((p) => p.code)).toEqual(['a-lip']);
+    expect(searchProducts(c, all, 'ringan').map((p) => p.code)).toEqual(['a-lip']);
+    expect(searchProducts(c, all, 'lip peach')).toHaveLength(0);
   });
 
   it('format harga rupiah', () => {

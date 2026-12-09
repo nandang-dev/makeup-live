@@ -6,8 +6,8 @@
  */
 export type Finish = 'matte' | 'satin' | 'glossy' | 'shimmer';
 
-/** Kategori efek yang dikenal engine. Urutan tumpukan tetap: rambut → blush → eyeshadow → lipstik. */
-export type EffectCategory = 'lipstick' | 'blush' | 'eyeshadow' | 'hair';
+/** Kategori efek yang dikenal engine. Urutan tumpukan tetap: rambut → blush → eyeshadow → alis → lipstik. */
+export type EffectCategory = 'lipstick' | 'blush' | 'eyeshadow' | 'eyebrow' | 'hair';
 
 /** Parameter render satu efek. Engine tidak tahu brand/produk; hanya warna dan cara mengecatnya. */
 export interface EffectParams {

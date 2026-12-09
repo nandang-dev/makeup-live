@@ -27,7 +27,7 @@ function describeError(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-const CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'hair'];
+const CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'eyebrow', 'hair'];
 
 /** Kanvas kamera + engine. Efek mengikuti pilihan katalog di store. */
 export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {

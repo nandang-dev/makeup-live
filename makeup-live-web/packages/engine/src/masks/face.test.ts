@@ -3,6 +3,10 @@ import { FACE_POINT_COUNT } from '../tracking/faceTracker';
 import {
   BROW_LOWER_L,
   BROW_LOWER_R,
+  BROW_UPPER_L,
+  BROW_UPPER_R,
+  BROW_VERTS,
+  browMesh,
   cheekEllipses,
   EYESHADOW_VERTS,
   eyeshadowMesh,
@@ -31,6 +35,8 @@ function syntheticFace(): Float32Array {
   UPPER_LID_L.forEach((idx, k) => set(idx, 370 - k * 6, 250 - Math.sin((k / 8) * Math.PI) * 8));
   BROW_LOWER_R.forEach((idx, k) => set(idx, 225 + k * 13, 215));
   BROW_LOWER_L.forEach((idx, k) => set(idx, 375 - k * 13, 215));
+  BROW_UPPER_R.forEach((idx, k) => set(idx, 225 + k * 13, 205));
+  BROW_UPPER_L.forEach((idx, k) => set(idx, 375 - k * 13, 205));
   return p;
 }
 
@@ -94,5 +100,16 @@ describe('face geometry', () => {
     const out = eyeshadowMesh(syntheticFace(), buf);
     expect(out.pos).toBe(buf.pos);
     expect(out.val).toBe(buf.val);
+  });
+
+  it('mesh alis: di antara tepi atas & bawah alis, pangkal lebih tipis dari lengkungan', () => {
+    const { pos, val } = browMesh(syntheticFace());
+    expect(pos.length).toBe(BROW_VERTS * 2);
+    for (let i = 0; i < BROW_VERTS; i++) {
+      expect(pos[i * 2 + 1]).toBeGreaterThanOrEqual(205);
+      expect(pos[i * 2 + 1]).toBeLessThanOrEqual(215);
+    }
+    expect(Math.max(...val)).toBe(1);
+    expect(Math.min(...val)).toBe(0.5);
   });
 });
