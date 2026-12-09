@@ -1,8 +1,12 @@
-// Estimasi cahaya: rata-rata luminans (linear) area bibir dan rambut dari salinan kecil frame kamera.
+// Estimasi cahaya: rata-rata luminans (linear) area bibir, kulit pipi, dan rambut dari salinan kecil frame kamera.
 // Dipakai shader sebagai acuan supaya warna baru mempertahankan terang-gelap asli (tidak terlihat seperti stiker).
 import { SRGB8_TO_LINEAR, luminance } from './color';
 import type { HairMask } from './tracking/hairSegmenter';
 import { isOnLips, ringBounds, LIP_OUTER } from './masks/lips';
+import { faceWidth } from './masks/face';
+
+/** Titik kulit pipi (apel pipi kanan/kiri subjek) untuk acuan blush & eyeshadow. */
+const SKIN_POINTS = [50, 280] as const;
 
 const SAMPLE_WIDTH = 128;
 /** Bobot rata-rata bergerak: 0..1, makin kecil makin stabil. */
@@ -14,6 +18,7 @@ export class LightSampler {
   private w = 0;
   private h = 0;
   lipLum = 0.08;
+  skinLum = 0.2;
   hairLum = 0.03;
 
   constructor() {
@@ -23,8 +28,11 @@ export class LightSampler {
     this.ctx = ctx as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   }
 
-  /** `face` dalam piksel video; `hair` boleh null. */
-  update(video: HTMLVideoElement, face: Float32Array | null, hair: HairMask | null): void {
+  /**
+   * `face` dalam piksel video (null = lewati bibir & kulit); `hair` boleh null.
+   * `lips` = sampling bibir juga (lebih mahal: uji titik-dalam-poligon).
+   */
+  update(video: HTMLVideoElement, face: Float32Array | null, lips: boolean, hair: HairMask | null): void {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (!vw || !vh) return;
@@ -44,6 +52,24 @@ export class LightSampler {
     };
 
     if (face) {
+      // Kulit: kotak kecil di kedua apel pipi.
+      const r = Math.max(1, Math.round((faceWidth(face) * 0.04) / sx));
+      let sum = 0;
+      let n = 0;
+      for (const i of SKIN_POINTS) {
+        const cx = Math.round(face[i * 2]! / sx);
+        const cy = Math.round(face[i * 2 + 1]! / sy);
+        for (let y = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y++) {
+          for (let x = Math.max(0, cx - r); x <= Math.min(w - 1, cx + r); x++) {
+            sum += lumAt(x, y);
+            n++;
+          }
+        }
+      }
+      if (n >= 4) this.skinLum += EMA * (sum / n - this.skinLum);
+    }
+
+    if (face && lips) {
       const b = ringBounds(face, LIP_OUTER);
       let sum = 0;
       let n = 0;

@@ -1,6 +1,6 @@
 # Makeup Live — Overview
 
-> **Status:** DISETUJUI (7 Des 2026). Semua keputusan D1–D10 sudah final.
+> **Status:** DISETUJUI (7 Des 2026), **direvisi 9 Des 2026** setelah tanggapan klien (D5, D6 diubah; D11–D12 baru). Lihat §9.
 >
 > **Lokasi:** masih POC dan mungkin di luar arsitektur Bagdja, jadi plan + kode ada di `project/makeup-live/` (plan di `plan/`, kode di `makeup-live-web/`), bukan di `plan/` dan `app/` induk. Bila naik ke Tahap 1, dipindah dan diintegrasikan ke infra Bagdja.
 >
@@ -24,10 +24,11 @@ Kategori awal:
 |---|---|---|
 | Lipstik | Bibir | Face landmark → mask bibir |
 | Blush on | Pipi | Face landmark → gradasi lembut |
-| Eyeliner | Garis kelopak | Face landmark → garis + wing |
+| Eyeshadow | Kelopak mata | Face landmark → mask kelopak + gradasi |
 | Cat rambut | Rambut | Segmentasi rambut → recolor |
+| Hairstyle | Bentuk wajah → gaya rambut | Rasio landmark → klasifikasi bentuk wajah → rekomendasi (+ overlay 2D bila sempat) |
 
-Menyusul setelah POC: eyeshadow, alis, foundation/cushion (paling sulit), dan softlens.
+Menyusul setelah POC: eyeliner, alis, foundation/cushion (paling sulit), dan softlens.
 
 ### 1.1 Target
 
@@ -39,7 +40,7 @@ Menyusul setelah POC: eyeshadow, alis, foundation/cushion (paling sulit), dan so
 
 | Tahap | Bentuk | Backend | Pemicu naik tahap |
 |---|---|---|---|
-| **0 — POC/Demo** | Web statis, katalog dari file JSON, brand fiktif | Tidak ada | — |
+| **0 — POC/Demo** | Web statis, katalog dari file JSON, produk brand lokal nyata berlabel "Demo / Showcase" | Tidak ada | — |
 | **1 — App multi-tenant** | Tenant = brand. Dashboard kelola shade, statistik, embed widget | App Bagdja + core service | Ada brand yang ingin mengelola shade sendiri, melihat statistik, atau membayar langganan, **atau** lebih dari ±3 brand aktif |
 | **2 — Native (opsional)** | APK lewat builder Bagdja (§5.1). SDK native murni hanya untuk klien besar | Sama dengan Tahap 1 | Brand ingin app di Play Store, butuh kios di toko, atau butuh shade matching foundation |
 
@@ -52,7 +53,7 @@ Menyusul setelah POC: eyeshadow, alis, foundation/cushion (paling sulit), dan so
 3. **Engine tidak mengenal brand.** Engine hanya menerima parameter render (warna, opacity, finish). Brand, produk, dan harga ada di lapisan konfigurasi.
 4. **Ganti brand = ganti konfigurasi, bukan kode.** Target: demo untuk prospek baru siap dalam 30–60 menit.
 5. **Branding sendiri.** Makeup Live tidak memakai emas-hitam Bagdja. Cukup "by Bagdja" di footer, dengan tautan dari bagian "Aplikasi Custom" di bagdja.com.
-6. **Tidak memakai brand nyata di halaman publik tanpa izin.** Demo publik memakai brand fiktif. Konfigurasi brand nyata hanya untuk pitch, di link privat yang tidak diindeks (`noindex`).
+6. **Brand nyata hanya sebagai demo yang jelas berlabel.** Judul dan teks halaman memuat "Demo / Showcase", plus catatan bahwa merek dan produk milik pemiliknya masing-masing dan app ini tidak berafiliasi. Data produk (nama, shade, harga) diambil dari listing publik, bukan aset resmi brand. (D6 direvisi 9 Des 2026)
 7. **Core service tanpa logika makeup** (Tahap 1). Domain try-on tinggal di App-nya sendiri. Core service dipakai lewat endpoint generik.
 
 ---
@@ -83,7 +84,7 @@ getUserMedia (kamera depan, 720p)
   → Bangun mask per area (bibir, pipi, kelopak, rambut) ┘ / GPU
   → Estimasi cahaya wajah (luminance rata-rata area kulit)
   → Shader WebGL per efek, ditumpuk berurutan:
-      rambut → blush → eyeliner → lipstik
+      rambut → blush → eyeshadow → lipstik
   → Canvas output (mirror) + overlay UI
 ```
 
@@ -121,7 +122,7 @@ Format JSON POC sengaja dibuat **sama bentuknya dengan calon tabel Tahap 1**, su
   "categories": [
     { "code": "lipstick", "name": "Lipstik",   "sort_order": 1 },
     { "code": "blush",    "name": "Blush On",  "sort_order": 2 },
-    { "code": "eyeliner", "name": "Eyeliner",  "sort_order": 3 },
+    { "code": "eyeshadow", "name": "Eyeshadow", "sort_order": 3 },
     { "code": "hair",     "name": "Cat Rambut","sort_order": 4 }
   ],
   "brands": [
@@ -195,7 +196,7 @@ Catatan:
 | HP low-end | fps turun, panas | Resolusi adaptif, segmentasi rambut hanya saat kategori rambut aktif, model `float16` |
 | Safari iOS | Quirk kamera dan WebGL | Uji iPhone sejak POC. Wajib HTTPS, `playsinline` |
 | Oklusi (tangan, tertawa lebar) | Efek bocor | Sembunyikan efek bila confidence landmark rendah |
-| Merek dagang | Masalah hukum | Prinsip 6: brand fiktif di publik |
+| Merek dagang | Masalah hukum | Prinsip 6: label "Demo / Showcase" + disclaimer tidak berafiliasi, data dari listing publik |
 
 ---
 
@@ -225,9 +226,11 @@ Catatan:
 | D2 | Web dulu, APK menyusul lewat builder | ✅ 7 Des 2026 |
 | D3 | Bertahap: POC JSON statis → multi-tenant saat ada pemicu (§1.2) | ✅ 7 Des 2026 |
 | D4 | POC dari sisi pengguna akhir: pilih kategori → brand → shade, langsung apply | ✅ 7 Des 2026 |
-| D5 | Kategori POC: lipstik, blush, eyeliner, cat rambut | ✅ 7 Des 2026 |
-| D6 | Demo publik memakai brand fiktif. Brand nyata hanya di link privat | ✅ 7 Des 2026 |
+| D5 | Kategori POC: lipstik, blush, **eyeshadow**, cat rambut (eyeliner ditunda) | ✅ 7 Des 2026, direvisi 9 Des 2026 sesuai tanggapan klien |
+| D6 | Brand lokal nyata boleh di halaman publik dengan label "Demo / Showcase" + disclaimer tidak berafiliasi | ✅ 7 Des 2026, direvisi 9 Des 2026 |
 | D7 | Nama produk: **Makeup Live** (sama dengan domain). Warna dan logo dirancang saat Fase 3, bukan emas-hitam Bagdja | ✅ 7 Des 2026 |
 | D8 | Domain: `makeup-live.bagdja.com` (DNS diatur user) | ✅ 7 Des 2026 |
 | D9 | Stack: React + TS (Vite), Zustand, MediaPipe Tasks Vision, WebGL | ✅ 7 Des 2026, install paket npm disetujui |
 | D10 | APK lewat `bagdja-twa-builder`: TWA dulu, Capacitor setelah Phase 7 builder (§5.1) | ✅ 7 Des 2026 |
+| D11 | Hairstyle masuk POC: bentuk wajah dari landmark (tanpa model/dataset tambahan) → rekomendasi gaya rambut; overlay 2D bila waktu cukup | ✅ 9 Des 2026 |
+| D12 | Katalog disusun manual dari listing publik (Watsons, Female Daily, toko resmi); Kaggle tidak punya dataset shade brand Indonesia | ✅ 9 Des 2026 |

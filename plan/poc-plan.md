@@ -1,8 +1,10 @@
 # Makeup Live — POC Plan
 
-> **Status:** DISETUJUI (7 Des 2026). Turunan dari [`overview.md`](overview.md) (D1–D10). P1–P6 diterima.
+> **Status:** DISETUJUI (7 Des 2026), **direvisi 9 Des 2026** setelah tanggapan klien. Turunan dari [`overview.md`](overview.md) (D1–D12). P1–P6 diterima.
 >
-> **Target POC:** web app untuk **pengguna akhir**. Buka link, izinkan kamera, pilih **kategori → brand → shade**, efek langsung terpasang di wajah/rambut secara real-time. Tanpa backend, tanpa login, katalog dari JSON statis, brand fiktif.
+> **Konteks revisi:** demo ini bersaing dengan kandidat lain untuk klien marketplace kosmetik multi-brand. Klien menilai: wajah tampil, lalu coba produk di **bibir, pipi, mata (eyeshadow), dan rambut**. Pesaing sudah memasang 5 produk Wardah dan fitur hairstyle.
+>
+> **Target POC:** web app untuk **pengguna akhir**. Buka link, izinkan kamera, pilih **kategori → brand → shade**, efek langsung terpasang di wajah/rambut secara real-time. Tanpa backend, tanpa login, katalog dari JSON statis, produk brand lokal nyata berlabel "Demo / Showcase".
 >
 > Setiap fase punya **kriteria E2E**. Fase dianggap selesai bila lolos diuji di HP asli, bukan sekadar kode jadi.
 
@@ -11,8 +13,10 @@
 ## Scope
 
 **Masuk POC**
-- 4 kategori: Lipstik, Blush On, Eyeliner, Cat Rambut
-- 3–4 brand fiktif, masing-masing 1–3 produk, 4–8 shade per produk
+- 4 kategori efek: Lipstik, Blush On, Eyeshadow, Cat Rambut
+- Hairstyle: deteksi bentuk wajah → rekomendasi gaya rambut (overlay 2D bila sempat)
+- 3–4 brand lokal nyata (mis. Wardah, Make Over, Emina), ≥ 5 produk per kategori wajah, 4–8 shade per produk
+- Label "Demo / Showcase" di judul, header, dan footer + disclaimer tidak berafiliasi
 - Efek ditumpuk (satu shade aktif per kategori), tombol hapus per kategori
 - Slider/tahan-tombol before/after
 - Snapshot → unduh / share sheet
@@ -22,7 +26,7 @@
 
 **Tidak masuk POC**
 - Backend, login, dashboard brand, statistik server
-- Eyeshadow, alis, foundation, softlens
+- Eyeliner, alis, foundation, softlens
 - Upload foto (mode foto statis); bisa jadi fallback setelah POC
 - Capacitor/iOS (menunggu Phase 7 builder). APK TWA masuk di Fase 6
 
@@ -37,7 +41,7 @@ project/makeup-live/
       src/camera.ts             # getUserMedia, mirror, resolusi adaptif
       src/tracking/             # face landmarker, hair segmenter, smoothing
       src/masks/                # bibir, pipi, kelopak, rambut
-      src/effects/              # lipstick, blush, eyeliner, hair (shader WebGL)
+      src/effects/              # lipstick, blush, eyeshadow, hair (shader WebGL)
       src/renderer.ts           # urutan layer, compositing, snapshot
       src/types.ts              # EffectParams { hex, opacity, finish, ... }
     apps/web/                   # React + TS (Vite)
@@ -74,17 +78,19 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 1 — Engine efek wajah
 
-- [ ] Smoothing landmark (One Euro filter) + sembunyikan efek saat confidence rendah.
-- [ ] Mask bibir (luar − dalam, agar gigi tidak terwarnai), pipi, garis kelopak atas.
-- [ ] Estimasi cahaya dari luminance area kulit → modulasi intensitas.
-- [ ] Efek **lipstik**: finish matte, satin, glossy, shimmer.
-- [ ] Efek **blush**: gradasi radial mengikuti tulang pipi, intensitas dari `opacity`.
-- [ ] Efek **eyeliner**: garis mengikuti kelopak atas + wing opsional (param `wing: boolean`).
-- [ ] Penumpukan layer dengan urutan tetap: rambut → blush → eyeliner → lipstik.
-- [ ] API engine: `engine.setEffect(category, params | null)`, `engine.snapshot(): Blob`, `engine.setCompare(on)`.
-- [ ] Unit test untuk fungsi murni (konversi hex → linear RGB, builder mask dari landmark, smoothing).
+> **Status 9 Des 2026 — kode selesai, menunggu uji di HP.** Mask wajah satu tekstur 3 kanal (R bibir, G eyeshadow, B celah mata) + satu pass blur; blush dihitung analitik di shader (tanpa pass tambahan). Shader lolos compile/link di Chrome headless; typecheck, 22 unit test, dan build lolos. Halaman uji punya kontrol blush, eyeshadow, dan finish.
 
-**E2E:** di HP, ganti 4 finish lipstik + blush + eyeliner sekaligus, gerak kepala kiri-kanan dan bicara. Efek tetap menempel dan tidak bocor ke gigi/kulit.
+- [x] Smoothing landmark (One Euro filter); efek disembunyikan saat wajah tidak terdeteksi. (Fade-in saat wajah muncul kembali: menyusul bila terlihat "meletup".)
+- [x] Mask bibir (luar − dalam, agar gigi tidak terwarnai), pipi, kelopak mata (area antara bulu mata dan alis, bola mata dikecualikan).
+- [x] Estimasi cahaya dari luminance area kulit (apel pipi) → acuan recolor blush & eyeshadow.
+- [x] Efek **lipstik**: finish matte, satin, glossy, shimmer.
+- [x] Efek **blush**: elips Gaussian di tulang pipi, miring ke pelipis, ikut kemiringan kepala; pipi yang menjauh menyempit saat menoleh.
+- [x] Efek **eyeshadow**: gradasi dari garis bulu mata memudar ke arah alis, finish matte/shimmer, tidak ikut bergerak saat berkedip.
+- [x] Penumpukan layer dengan urutan tetap: rambut → blush → eyeshadow → lipstik.
+- [x] API engine: `engine.setEffect(category, params | null)`, `engine.snapshot(): Blob`. `engine.setCompare(on)` dipindah ke Fase 3 (before/after).
+- [x] Unit test untuk fungsi murni (konversi hex → linear RGB, mask bibir, geometri pipi & kelopak, smoothing).
+
+**E2E:** di HP, ganti 4 finish lipstik + blush + eyeshadow sekaligus, gerak kepala kiri-kanan dan bicara. Efek tetap menempel dan tidak bocor ke gigi/kulit.
 
 ---
 
@@ -99,6 +105,17 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ---
 
+## Fase 2b — Bentuk wajah & hairstyle (D11)
+
+- [ ] Hitung rasio dari landmark (lebar dahi, tulang pipi, rahang; panjang wajah; sudut dagu) → klasifikasi oval / bulat / kotak / hati / panjang. Fungsi murni + unit test.
+- [ ] Stabilkan hasil (rata-rata beberapa detik, wajah menghadap depan) sebelum ditampilkan.
+- [ ] Kartu hasil: "Bentuk wajah Anda: Oval" + 3–4 rekomendasi gaya rambut beserta alasannya.
+- [ ] Bila waktu cukup: overlay 2D (PNG transparan) gaya rambut terpilih, ditempel mengikuti posisi, skala, dan kemiringan kepala.
+
+**E2E:** 5 orang mencoba, bentuk wajah konsisten di beberapa kali percobaan; overlay (bila ada) tidak melayang saat kepala bergerak.
+
+---
+
 ## Fase 3 — Aplikasi web
 
 - [ ] Loader katalog JSON (skema di [`overview.md` §4](overview.md)) + validasi. Katalog rusak → pesan jelas, bukan layar kosong.
@@ -109,6 +126,7 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 - [ ] Before/after (tahan tombol atau slider).
 - [ ] Snapshot: canvas → PNG dengan watermark kecil nama app → `navigator.share` (fallback unduh).
 - [ ] Tema dari katalog (`theme.primary_color`, logo).
+- [ ] Label "Demo / Showcase" di `<title>`, header, dan footer + disclaimer "Merek dan produk milik pemiliknya masing-masing; aplikasi ini tidak berafiliasi".
 - [ ] `?catalog=<nama>` untuk memilih file katalog. Halaman katalog privat diberi `noindex`.
 - [ ] Penanganan error: kamera ditolak, tidak ada kamera, browser tidak mendukung WebGL2.
 
@@ -118,7 +136,8 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 4 — Konten demo & uji realisme
 
-- [ ] 3–4 brand fiktif (nama, logo sederhana), shade realistis per kategori.
+- [ ] Katalog 3–4 brand lokal nyata dari listing publik (Watsons, Female Daily, toko resmi): nama produk, shade, harga; warna hex diambil dari foto swatch. ≥ 5 produk per kategori wajah (D12).
+- [ ] Palet cat rambut dari produk cat rambut lokal yang dijual di Indonesia.
 - [ ] Kalibrasi warna shade dengan foto swatch referensi di cahaya siang dan lampu ruangan.
 - [ ] Uji pada ≥ 5 orang dengan warna kulit berbeda (terang, kuning langsat, sawo matang, gelap) dan rambut berbeda.
 - [ ] Catat temuan di `project/makeup-live/makeup-live-web/HASIL-POC.md`.
@@ -161,13 +180,14 @@ Rincian di [`overview.md` §5.1](overview.md).
 | 0 — Spike | 2–3 hari |
 | 1 — Efek wajah | 4–5 hari |
 | 2 — Rambut | 2–3 hari |
+| 2b — Bentuk wajah & hairstyle | 1–2 hari (+1–2 hari overlay) |
 | 3 — Aplikasi web | 3–4 hari |
 | 4 — Konten & uji | 2–3 hari |
 | 5 — Hosting | ½ hari |
 | 6 — APK (TWA) | 1 hari |
 | **Total** | **±3 minggu** kerja fokus |
 
-Bila waktu terbatas, urutan potong: rambut (Fase 2) → eyeliner. Lipstik + blush sudah cukup untuk pitch pertama.
+Bila waktu terbatas, urutan potong (revisi 9 Des 2026): overlay hairstyle → finish lipstik selain matte → kalibrasi warna. Empat area (bibir, pipi, mata, rambut) **tidak boleh dipotong** karena itu syarat klien.
 
 ---
 

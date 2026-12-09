@@ -1,13 +1,18 @@
 // Renderer WebGL2. Semua koordinat kerja = ruang piksel video (origin kiri-atas).
 // Pass per frame:
 //   1. unggah frame video → tekstur
-//   2. mask bibir: kipas kontur luar (1) lalu rongga mulut (0) → target setengah resolusi
-//   3. haluskan tepi mask bibir (blur Gaussian terpisah H lalu V)
-//   4. komposit ke canvas: rambut → bibir, recolor dengan mempertahankan rasio luminans asli
+//   2. mask wajah (setengah resolusi), satu tekstur tiga kanal:
+//        R = bibir (kontur luar − rongga mulut), G = eyeshadow (gradasi kelopak), B = celah mata
+//   3. haluskan tepi mask (blur Gaussian terpisah H lalu V, ketiga kanal sekaligus)
+//   4. komposit ke canvas, urutan tetap: rambut → blush → eyeshadow → bibir.
+//      Recolor mempertahankan rasio luminans asli supaya tidak terlihat seperti stiker.
+//      Blush dihitung analitik (elips Gaussian) di shader, tanpa pass mask.
 //   5. (debug) titik landmark
 import type { Rgb } from '../color';
 import type { HairMask } from '../tracking/hairSegmenter';
-import { fanTriangles, LIP_INNER, LIP_OUTER, ringBounds } from '../masks/lips';
+import type { Finish } from '../types';
+import { fanTriangles, LIP_INNER, LIP_OUTER } from '../masks/lips';
+import { cheekEllipses, EYE_RING_L, EYE_RING_R, EYESHADOW_VERTS, eyeshadowMesh, faceWidth } from '../masks/face';
 import { compileProgram, createTarget, createTexture, deleteTarget, type RenderTarget } from './util';
 
 const FULLSCREEN_VS = `#version 300 es
@@ -21,21 +26,25 @@ void main() {
 }`;
 
 const POLY_VS = `#version 300 es
-in vec2 aPos;
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in float aVal;
 uniform vec2 uSize;
 uniform float uYSign;
 uniform float uPointSize;
+out float vVal;
 void main() {
   vec2 c = aPos / uSize * 2.0 - 1.0;
   gl_Position = vec4(c.x, c.y * uYSign, 0.0, 1.0);
   gl_PointSize = uPointSize;
+  vVal = aVal;
 }`;
 
 const FILL_FS = `#version 300 es
 precision mediump float;
 uniform vec4 uColor;
+in float vVal;
 out vec4 o;
-void main() { o = uColor; }`;
+void main() { o = uColor * vVal; }`;
 
 const BLUR_FS = `#version 300 es
 precision mediump float;
@@ -45,28 +54,46 @@ uniform vec2 uStep;
 out vec4 o;
 void main() {
   float w[5] = float[](0.2270270, 0.1945946, 0.1216216, 0.0540540, 0.0162162);
-  float v = texture(uTex, vUv).r * w[0];
+  vec3 v = texture(uTex, vUv).rgb * w[0];
   for (int i = 1; i < 5; i++) {
-    v += texture(uTex, vUv + uStep * float(i)).r * w[i];
-    v += texture(uTex, vUv - uStep * float(i)).r * w[i];
+    v += texture(uTex, vUv + uStep * float(i)).rgb * w[i];
+    v += texture(uTex, vUv - uStep * float(i)).rgb * w[i];
   }
-  o = vec4(v, 0.0, 0.0, 1.0);
+  o = vec4(v, 1.0);
 }`;
 
 const COMPOSITE_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uVideo;
-uniform sampler2D uLipMask;
+uniform sampler2D uFaceMask;
 uniform sampler2D uHairMask;
-uniform float uLipOn;
-uniform vec3 uLipColor;
-uniform float uLipOpacity;
-uniform float uLipRef;
+uniform vec2 uSize;
+uniform float uTime;
+uniform float uSkinRef;
+
 uniform float uHairOn;
 uniform vec3 uHairColor;
 uniform float uHairOpacity;
 uniform float uHairRef;
+
+uniform float uBlushOn;
+uniform vec3 uBlushColor;
+uniform float uBlushOpacity;
+uniform vec4 uCheek0;     // cx, cy, rx, ry (piksel video)
+uniform vec4 uCheek1;
+uniform vec4 uCheekDir;   // dir0.xy, dir1.xy
+
+uniform float uShadowOn;
+uniform vec3 uShadowColor;
+uniform float uShadowOpacity;
+uniform int uShadowFinish;
+
+uniform float uLipOn;
+uniform vec3 uLipColor;
+uniform float uLipOpacity;
+uniform float uLipRef;
+uniform int uLipFinish;
 out vec4 o;
 
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
@@ -80,24 +107,74 @@ vec3 recolor(vec3 src, vec3 target, float refLum, float keep, float maxShade) {
   return target * mix(1.0, shade, keep);
 }
 
+// Tint seperti pigmen transparan: ubah warna, pertahankan terang kulit (sedikit lebih gelap).
+vec3 tint(vec3 src, vec3 target) {
+  return lum(src) * target / max(lum(target), 0.01) * 0.92;
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// Titik-titik kilau kecil yang berganti pelan; density = peluang sel menyala.
+float sparkle(vec2 px, float density) {
+  vec2 cell = floor(px / 2.5);
+  float on = step(1.0 - density, hash(cell + floor(uTime * 6.0)));
+  return on * (0.5 + 0.5 * hash(cell * 1.7));
+}
+
+float cheek(vec4 e, vec2 d, vec2 px) {
+  vec2 v = px - e.xy;
+  float a = dot(v, d) / e.z;
+  float b = dot(v, vec2(-d.y, d.x)) / e.w;
+  return exp(-2.2 * (a * a + b * b));
+}
+
+// 0 matte, 1 satin, 2 glossy, 3 shimmer
+vec3 lipFinish(vec3 base, float shade, int finish, vec2 px) {
+  if (finish == 1) return base + vec3(smoothstep(1.15, 1.9, shade) * 0.08);
+  if (finish == 2) { float h = smoothstep(1.05, 1.7, shade); return base + vec3(h * h * 0.35); }
+  if (finish == 3) return base + vec3(smoothstep(1.1, 1.8, shade) * 0.12 + sparkle(px, 0.06) * 0.3);
+  return base;
+}
+
 void main() {
   vec3 c = toLinear(texture(uVideo, vUv).rgb);
+  vec2 px = vUv * uSize;
+  vec3 fm = texture(uFaceMask, vUv).rgb;
+  float eyeOpen = smoothstep(0.25, 0.75, fm.b);
+
   if (uHairOn > 0.5) {
     float m = smoothstep(0.35, 0.85, texture(uHairMask, vUv).r);
     c = mix(c, recolor(c, uHairColor, uHairRef, 0.9, 4.0), m * uHairOpacity);
   }
+  if (uBlushOn > 0.5) {
+    float m = max(cheek(uCheek0, uCheekDir.xy, px), cheek(uCheek1, uCheekDir.zw, px));
+    m *= (1.0 - fm.r) * (1.0 - eyeOpen);
+    c = mix(c, tint(c, uBlushColor), m * uBlushOpacity * 0.6);
+  }
+  if (uShadowOn > 0.5) {
+    float m = fm.g * (1.0 - eyeOpen);
+    vec3 t = recolor(c, uShadowColor, uSkinRef, 0.9, 2.5);
+    if (uShadowFinish == 3) t += vec3(sparkle(px, 0.08) * 0.35 + 0.03);
+    else if (uShadowFinish != 0) t += vec3(0.02);
+    c = mix(c, t, m * uShadowOpacity);
+  }
   if (uLipOn > 0.5) {
-    float m = texture(uLipMask, vUv).r;
-    c = mix(c, recolor(c, uLipColor, uLipRef, 0.75, 2.5), m * uLipOpacity);
+    float m = fm.r;
+    float shade = lum(c) / max(uLipRef, 0.004);
+    float keep = uLipFinish == 0 ? 0.75 : 0.85;
+    vec3 t = lipFinish(recolor(c, uLipColor, uLipRef, keep, 2.5), shade, uLipFinish, px);
+    c = mix(c, t, m * uLipOpacity);
   }
   o = vec4(toSrgb(clamp(c, 0.0, 1.0)), 1.0);
 }`;
 
-export interface LipLayer {
-  points: Float32Array;
+const FINISH_CODE: Record<Finish, number> = { matte: 0, satin: 1, glossy: 2, shimmer: 3 };
+
+/** Satu efek wajah yang aktif (warna sudah linear). */
+export interface FaceFx {
   color: Rgb;
   opacity: number;
-  refLum: number;
+  finish: Finish;
 }
 
 export interface HairLayer {
@@ -109,8 +186,17 @@ export interface HairLayer {
 }
 
 export interface FrameInput {
-  lips: LipLayer | null;
+  /** Landmark wajah (piksel video); null = wajah tidak terdeteksi → semua efek wajah disembunyikan. */
+  points: Float32Array | null;
+  lips: FaceFx | null;
+  blush: FaceFx | null;
+  eyeshadow: FaceFx | null;
   hair: HairLayer | null;
+  /** Luminans rata-rata bibir dan kulit pipi (linear), acuan recolor. */
+  lipRef: number;
+  skinRef: number;
+  /** Detik, untuk animasi kilau shimmer. */
+  time: number;
   debugPoints: Float32Array | null;
 }
 
@@ -128,15 +214,24 @@ export class Renderer {
   private readonly polyU: Uniforms;
   private readonly blurU: Uniforms;
   private readonly compU: Uniforms;
+  /** Poligon warna rata: hanya posisi (intensitas = atribut konstan 1). */
   private readonly vao: WebGLVertexArrayObject;
   private readonly vbo: WebGLBuffer;
+  /** Mesh bergradasi (eyeshadow): posisi + intensitas per verteks. */
+  private readonly gradVao: WebGLVertexArrayObject;
+  private readonly gradPosVbo: WebGLBuffer;
+  private readonly gradValVbo: WebGLBuffer;
   private readonly emptyVao: WebGLVertexArrayObject;
   private readonly videoTex: WebGLTexture;
   private readonly hairTex: WebGLTexture;
-  private lipA: RenderTarget | null = null;
-  private lipB: RenderTarget | null = null;
+  private maskA: RenderTarget | null = null;
+  private maskB: RenderTarget | null = null;
   private hasHairMask = false;
-  private triBuf: Float32Array = new Float32Array(LIP_OUTER.length * 6);
+  private triBuf: Float32Array = new Float32Array(Math.max(LIP_OUTER.length, EYE_RING_R.length) * 6);
+  private shadowBuf: { pos: Float32Array; val: Float32Array } = {
+    pos: new Float32Array(EYESHADOW_VERTS * 2),
+    val: new Float32Array(EYESHADOW_VERTS),
+  };
   private width = 0;
   private height = 0;
 
@@ -150,24 +245,42 @@ export class Renderer {
     this.polyU = uniforms(gl, this.polyProg, ['uSize', 'uYSign', 'uPointSize', 'uColor']);
     this.blurU = uniforms(gl, this.blurProg, ['uFlipY', 'uTex', 'uStep']);
     this.compU = uniforms(gl, this.compProg, [
-      'uFlipY', 'uVideo', 'uLipMask', 'uHairMask',
-      'uLipOn', 'uLipColor', 'uLipOpacity', 'uLipRef',
+      'uFlipY', 'uVideo', 'uFaceMask', 'uHairMask', 'uSize', 'uTime', 'uSkinRef',
       'uHairOn', 'uHairColor', 'uHairOpacity', 'uHairRef',
+      'uBlushOn', 'uBlushColor', 'uBlushOpacity', 'uCheek0', 'uCheek1', 'uCheekDir',
+      'uShadowOn', 'uShadowColor', 'uShadowOpacity', 'uShadowFinish',
+      'uLipOn', 'uLipColor', 'uLipOpacity', 'uLipRef', 'uLipFinish',
     ]);
 
     const vao = gl.createVertexArray();
     const vbo = gl.createBuffer();
+    const gradVao = gl.createVertexArray();
+    const gradPosVbo = gl.createBuffer();
+    const gradValVbo = gl.createBuffer();
     const emptyVao = gl.createVertexArray();
-    if (!vao || !vbo || !emptyVao) throw new Error('Buffer WebGL gagal dibuat');
+    if (!vao || !vbo || !gradVao || !gradPosVbo || !gradValVbo || !emptyVao) throw new Error('Buffer WebGL gagal dibuat');
     this.vao = vao;
     this.vbo = vbo;
+    this.gradVao = gradVao;
+    this.gradPosVbo = gradPosVbo;
+    this.gradValVbo = gradValVbo;
     this.emptyVao = emptyVao;
+
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    const loc = gl.getAttribLocation(this.polyProg, 'aPos');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    gl.bindVertexArray(gradVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gradPosVbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gradValVbo);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
+    // Atribut intensitas saat array-nya nonaktif (vao biasa) = 1.
+    gl.vertexAttrib1f(1, 1);
 
     this.videoTex = createTexture(gl);
     this.hairTex = createTexture(gl);
@@ -178,17 +291,18 @@ export class Renderer {
     const gl = this.gl;
     this.width = this.canvas.width = width;
     this.height = this.canvas.height = height;
-    if (this.lipA) deleteTarget(gl, this.lipA);
-    if (this.lipB) deleteTarget(gl, this.lipB);
+    if (this.maskA) deleteTarget(gl, this.maskA);
+    if (this.maskB) deleteTarget(gl, this.maskB);
     const mw = Math.max(1, Math.round(width / 2));
     const mh = Math.max(1, Math.round(height / 2));
-    this.lipA = createTarget(gl, mw, mh);
-    this.lipB = createTarget(gl, mw, mh);
+    this.maskA = createTarget(gl, mw, mh);
+    this.maskB = createTarget(gl, mw, mh);
+    this.clearMask(); // tanpa wajah, mask harus kosong (bukan sisa frame lama)
   }
 
   render(video: HTMLVideoElement, input: FrameInput): void {
     const gl = this.gl;
-    if (!this.lipA || !this.lipB) return;
+    if (!this.maskA || !this.maskB) return;
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.videoTex);
@@ -196,7 +310,12 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
 
     if (input.hair?.mask) this.uploadHairMask(input.hair.mask);
-    if (input.lips) this.drawLipMask(input.lips.points);
+
+    const pts = input.points;
+    const lips = pts ? input.lips : null;
+    const blush = pts ? input.blush : null;
+    const shadow = pts ? input.eyeshadow : null;
+    if (pts && (lips || blush || shadow)) this.drawFaceMask(pts, !!lips, !!shadow);
 
     // Komposit ke canvas
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -209,25 +328,46 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, this.videoTex);
     gl.uniform1i(u.uVideo!, 0);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, this.lipA.tex);
-    gl.uniform1i(u.uLipMask!, 1);
+    gl.bindTexture(gl.TEXTURE_2D, this.maskA.tex);
+    gl.uniform1i(u.uFaceMask!, 1);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.hairTex);
     gl.uniform1i(u.uHairMask!, 2);
+    gl.uniform2f(u.uSize!, this.width, this.height);
+    gl.uniform1f(u.uTime!, input.time);
+    gl.uniform1f(u.uSkinRef!, input.skinRef);
 
-    const lips = input.lips;
-    gl.uniform1f(u.uLipOn!, lips ? 1 : 0);
-    if (lips) {
-      gl.uniform3f(u.uLipColor!, ...lips.color);
-      gl.uniform1f(u.uLipOpacity!, lips.opacity);
-      gl.uniform1f(u.uLipRef!, lips.refLum);
-    }
     const hair = input.hair;
     gl.uniform1f(u.uHairOn!, hair && this.hasHairMask ? 1 : 0);
     if (hair) {
       gl.uniform3f(u.uHairColor!, ...hair.color);
       gl.uniform1f(u.uHairOpacity!, hair.opacity);
       gl.uniform1f(u.uHairRef!, hair.refLum);
+    }
+
+    gl.uniform1f(u.uBlushOn!, blush ? 1 : 0);
+    if (blush && pts) {
+      const [r, l] = cheekEllipses(pts);
+      gl.uniform3f(u.uBlushColor!, ...blush.color);
+      gl.uniform1f(u.uBlushOpacity!, blush.opacity);
+      gl.uniform4f(u.uCheek0!, r.cx, r.cy, r.rx, r.ry);
+      gl.uniform4f(u.uCheek1!, l.cx, l.cy, l.rx, l.ry);
+      gl.uniform4f(u.uCheekDir!, r.dir[0], r.dir[1], l.dir[0], l.dir[1]);
+    }
+
+    gl.uniform1f(u.uShadowOn!, shadow ? 1 : 0);
+    if (shadow) {
+      gl.uniform3f(u.uShadowColor!, ...shadow.color);
+      gl.uniform1f(u.uShadowOpacity!, shadow.opacity);
+      gl.uniform1i(u.uShadowFinish!, FINISH_CODE[shadow.finish]);
+    }
+
+    gl.uniform1f(u.uLipOn!, lips ? 1 : 0);
+    if (lips) {
+      gl.uniform3f(u.uLipColor!, ...lips.color);
+      gl.uniform1f(u.uLipOpacity!, lips.opacity);
+      gl.uniform1f(u.uLipRef!, input.lipRef);
+      gl.uniform1i(u.uLipFinish!, FINISH_CODE[lips.finish]);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -243,12 +383,15 @@ export class Renderer {
 
   dispose(): void {
     const gl = this.gl;
-    if (this.lipA) deleteTarget(gl, this.lipA);
-    if (this.lipB) deleteTarget(gl, this.lipB);
+    if (this.maskA) deleteTarget(gl, this.maskA);
+    if (this.maskB) deleteTarget(gl, this.maskB);
     gl.deleteTexture(this.videoTex);
     gl.deleteTexture(this.hairTex);
     gl.deleteBuffer(this.vbo);
+    gl.deleteBuffer(this.gradPosVbo);
+    gl.deleteBuffer(this.gradValVbo);
     gl.deleteVertexArray(this.vao);
+    gl.deleteVertexArray(this.gradVao);
     gl.deleteVertexArray(this.emptyVao);
     gl.deleteProgram(this.polyProg);
     gl.deleteProgram(this.blurProg);
@@ -265,36 +408,64 @@ export class Renderer {
     this.hasHairMask = true;
   }
 
-  private drawLipMask(points: Float32Array): void {
+  private clearMask(): void {
     const gl = this.gl;
-    const a = this.lipA!;
-    const b = this.lipB!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.maskA!.fbo);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  private fillRing(points: Float32Array, ring: readonly number[], value: number): void {
+    const gl = this.gl;
+    this.triBuf = fanTriangles(points, ring, this.triBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, this.triBuf.subarray(0, ring.length * 6), gl.DYNAMIC_DRAW);
+    gl.uniform4f(this.polyU.uColor!, value, value, value, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, ring.length * 3);
+  }
+
+  private drawFaceMask(points: Float32Array, lips: boolean, shadow: boolean): void {
+    const gl = this.gl;
+    const a = this.maskA!;
+    const b = this.maskB!;
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.fbo);
     gl.viewport(0, 0, a.width, a.height);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.polyProg);
-    gl.bindVertexArray(this.vao);
     gl.uniform2f(this.polyU.uSize!, this.width, this.height);
     gl.uniform1f(this.polyU.uYSign!, 1); // target offscreen: baris tekstur = baris video dari atas
     gl.uniform1f(this.polyU.uPointSize!, 1);
+
+    gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+    if (lips) {
+      gl.colorMask(true, false, false, false);
+      this.fillRing(points, LIP_OUTER, 1);
+      this.fillRing(points, LIP_INNER, 0);
+    }
+    // Celah mata selalu digambar: dipakai blush dan eyeshadow agar bola mata tidak ikut berwarna.
+    gl.colorMask(false, false, true, false);
+    this.fillRing(points, EYE_RING_R, 1);
+    this.fillRing(points, EYE_RING_L, 1);
 
-    this.triBuf = fanTriangles(points, LIP_OUTER, this.triBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.triBuf, gl.DYNAMIC_DRAW);
-    gl.uniform4f(this.polyU.uColor!, 1, 1, 1, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, LIP_OUTER.length * 3);
+    if (shadow) {
+      gl.colorMask(false, true, false, false);
+      this.shadowBuf = eyeshadowMesh(points, this.shadowBuf);
+      gl.bindVertexArray(this.gradVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.gradPosVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.shadowBuf.pos, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.gradValVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.shadowBuf.val, gl.DYNAMIC_DRAW);
+      gl.uniform4f(this.polyU.uColor!, 1, 1, 1, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, EYESHADOW_VERTS);
+    }
+    gl.colorMask(true, true, true, true);
 
-    this.triBuf = fanTriangles(points, LIP_INNER, this.triBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.triBuf, gl.DYNAMIC_DRAW);
-    gl.uniform4f(this.polyU.uColor!, 0, 0, 0, 1);
-    gl.drawArrays(gl.TRIANGLES, 0, LIP_INNER.length * 3);
-
-    // Lebar blur mengikuti ukuran bibir di layar supaya tepi tetap lembut dari jauh maupun dekat.
-    const bounds = ringBounds(points, LIP_OUTER);
-    const lipWidthMask = ((bounds.maxX - bounds.minX) * a.width) / this.width;
-    const stepPx = Math.max(0.75, lipWidthMask * 0.008);
+    // Lebar blur mengikuti ukuran wajah di layar supaya tepi tetap lembut dari jauh maupun dekat.
+    const fwMask = (faceWidth(points) * a.width) / this.width;
+    const stepPx = Math.max(0.75, fwMask * 0.0032);
 
     gl.useProgram(this.blurProg);
     gl.bindVertexArray(this.emptyVao);

@@ -8,7 +8,7 @@ Plan: `../plan/overview.md` dan `../plan/poc-plan.md` (folder `project/makeup-li
 
 ```
 packages/engine/   @makeup-live/engine — kamera → MediaPipe → WebGL; tidak mengenal brand/katalog
-apps/web/          aplikasi React + Vite (saat ini: halaman spike Fase 0)
+apps/web/          aplikasi React + Vite (saat ini: halaman uji Fase 0–1)
 scripts/           vendor-mediapipe.mjs (wasm + model, SHA-256 dikunci), dev-https.mjs (uji dari HP)
 ```
 
@@ -42,5 +42,17 @@ scripts/           vendor-mediapipe.mjs (wasm + model, SHA-256 dikunci), dev-htt
 | Lipstik + rambut | ≥ 18 fps di Android menengah (coba juga "Rambut tiap 2/3 frame") |
 | Safari iOS via HTTPS | Jalan |
 | Kesan realisme | Lipstik tidak "menempel seperti stiker"; gigi tidak ikut terwarnai saat bicara/tersenyum |
+
+### Uji Fase 1 (blush, eyeshadow, finish)
+
+| Uji | Target |
+|---|---|
+| Lipstik + blush + eyeshadow sekaligus | fps tidak turun jauh dari lipstik saja (≥ 24 fps di Android menengah) |
+| Gerak kepala kiri-kanan, miring, bicara | Efek tetap menempel; blush tidak "melayang" saat menoleh |
+| Eyeshadow saat berkedip & melirik | Bola mata tidak ikut berwarna; eyeshadow tidak naik ke alis |
+| Finish lipstik matte/satin/glossy/shimmer | Bisa dibedakan dengan mata telanjang |
+| Blush & eyeshadow di kulit terang dan gelap | Terlihat seperti makeup, bukan stiker |
+
+Bila ada yang aneh, screenshot dengan **Titik wajah** dinyalakan sangat membantu kalibrasi.
 
 Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
