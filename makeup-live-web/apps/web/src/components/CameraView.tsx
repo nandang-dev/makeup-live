@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectsFor } from '../catalog/select';
 import { backgroundImage } from '../data/backgrounds';
 import { DEFAULT_HAIR3D_COLOR } from '../data/hair3dAssets';
+import { useT, type Translate } from '../i18n';
 import { loadOverlayImage } from '../util/overlayImage';
 import { useDebugStore } from '../store/debugStore';
 import { useTryOnStore } from '../store/tryOnStore';
@@ -11,20 +12,19 @@ import { LoadingScreen, type BootStage } from './LoadingScreen';
 type Status =
   | { kind: 'loading'; stage: BootStage; progress: number }
   | { kind: 'running' }
-  | { kind: 'error'; message: string };
+  /** Galat disimpan mentah; pesannya diterjemahkan saat render (ikut ganti bahasa). */
+  | { kind: 'error'; error: unknown };
 
-function describeError(e: unknown): string {
+function describeError(e: unknown, t: Translate): string {
   if (e instanceof DOMException) {
-    if (e.name === 'NotAllowedError') return 'Izin kamera ditolak. Izinkan kamera di pengaturan browser, lalu muat ulang.';
-    if (e.name === 'NotFoundError') return 'Kamera tidak ditemukan di perangkat ini.';
-    if (e.name === 'NotReadableError') return 'Kamera sedang dipakai aplikasi lain.';
+    if (e.name === 'NotAllowedError') return t('camera.denied');
+    if (e.name === 'NotFoundError') return t('camera.notFound');
+    if (e.name === 'NotReadableError') return t('camera.busy');
   }
-  if (!window.isSecureContext) return 'Kamera hanya bisa dipakai lewat HTTPS.';
-  if (e instanceof Error && e.message.includes('WebGL2')) {
-    return 'Browser ini belum mendukung WebGL2. Coba Chrome atau Safari versi terbaru.';
-  }
-  if (e instanceof TypeError) return 'Gagal mengunduh mesin AI. Periksa koneksi internet, lalu coba lagi.';
-  return e instanceof Error ? e.message : String(e);
+  if (!window.isSecureContext) return t('device.https');
+  if (e instanceof Error && e.message.includes('WebGL2')) return t('device.noWebgl2');
+  if (e instanceof TypeError) return t('camera.network');
+  return t('camera.generic', { message: e instanceof Error ? e.message : String(e) });
 }
 
 const CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'eyebrow', 'hair'];
@@ -40,6 +40,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const { hair3d, hair3dStyle, setHair3DStyle, setHair3DLoad } = useTryOnStore();
   const { background, setBackground, setBackgroundLoad } = useTryOnStore();
   const { showLandmarks, hairEvery } = useDebugStore();
+  const t = useT();
   const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
 
   useEffect(() => {
@@ -84,7 +85,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
         await engine.start();
         if (!cancelled) setEngine(engine);
       } catch (e) {
-        if (!cancelled) setStatus({ kind: 'error', message: describeError(e) });
+        if (!cancelled) setStatus({ kind: 'error', error: e });
       }
     })();
     return () => {
@@ -200,9 +201,9 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
       {status.kind === 'loading' && <LoadingScreen stage={status.stage} progress={status.progress} />}
       {status.kind === 'error' && (
         <div className="camera__overlay camera__overlay--error">
-          <p>{status.message}</p>
+          <p>{describeError(status.error, t)}</p>
           <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
-            Coba lagi
+            {t('camera.retry')}
           </button>
         </div>
       )}

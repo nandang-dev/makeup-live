@@ -10,15 +10,27 @@ export function catalogNameFrom(search: string): string {
   return NAME.test(name) ? name : DEFAULT_CATALOG;
 }
 
+/** Gagal mengambil katalog (bukan isi rusak); `kind` diterjemahkan oleh UI. */
+export class CatalogLoadError extends Error {
+  constructor(
+    readonly kind: 'network' | 'not-found' | 'http',
+    readonly catalogName: string,
+    readonly status = 0,
+  ) {
+    super(`Katalog "${catalogName}" gagal dimuat (${kind}${status ? ` ${status}` : ''})`);
+    this.name = 'CatalogLoadError';
+  }
+}
+
 export async function loadCatalog(name: string): Promise<Catalog> {
   let res: Response;
   try {
     res = await fetch(`/catalogs/${name}.json`, { cache: 'no-cache' });
   } catch {
-    throw new Error('Gagal mengunduh katalog. Periksa koneksi internet, lalu coba lagi.');
+    throw new CatalogLoadError('network', name);
   }
-  if (res.status === 404) throw new Error(`Katalog "${name}" tidak ditemukan.`);
-  if (!res.ok) throw new Error(`Gagal mengunduh katalog (HTTP ${res.status}).`);
+  if (res.status === 404) throw new CatalogLoadError('not-found', name, 404);
+  if (!res.ok) throw new CatalogLoadError('http', name, res.status);
   let raw: unknown;
   try {
     raw = await res.json();

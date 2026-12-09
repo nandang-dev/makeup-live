@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { BACKGROUND_OPTIONS, type BackgroundCode } from '../data/backgrounds';
+import { useT } from '../i18n';
 import { useTryOnStore } from '../store/tryOnStore';
 import { composeSnapshot, shareOrDownload } from '../util/snapshot';
 import { BackgroundIcon, BlurIcon, CameraIcon, CompareIcon, NoneIcon, ResetIcon } from './icons';
@@ -13,6 +14,7 @@ export function CameraActions() {
   const [toast, setToast] = useState<string | null>(null);
   const [bgOpen, setBgOpen] = useState(false);
   const bgRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const hasEffect = Object.values(selection).some(Boolean) || hairstyle !== null || hair3dStyle !== null;
 
   const flash = (msg: string): void => {
@@ -21,7 +23,8 @@ export function CameraActions() {
   };
 
   useEffect(() => {
-    if (backgroundLoad === 'error') flash('Latar belakang gagal dimuat');
+    if (backgroundLoad === 'error') flash(t('actions.backgroundFailed'));
+    // Sengaja hanya bergantung pada status (bukan `t`): ganti bahasa tidak boleh memunculkan toast lagi.
   }, [backgroundLoad]);
 
   // Tutup pilihan latar saat mengetuk di luar.
@@ -42,9 +45,9 @@ export function CameraActions() {
       const blob = await composeSnapshot(await engine.snapshot(), `${appName} · Demo`);
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       const outcome = await shareOrDownload(blob, `makeup-live-${stamp}.png`, appName);
-      if (outcome === 'downloaded') flash('Foto tersimpan');
+      if (outcome === 'downloaded') flash(t('actions.photoSaved'));
     } catch {
-      flash('Foto gagal diambil');
+      flash(t('actions.photoFailed'));
     } finally {
       setBusy(false);
     }
@@ -65,7 +68,7 @@ export function CameraActions() {
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   };
 
-  const bgLabel = BACKGROUND_OPTIONS.find((o) => o.code === background)?.label ?? '';
+  const bgLabel = t(`bg.${background}`);
   const pick = (code: BackgroundCode): void => setBackground(code);
 
   return (
@@ -76,29 +79,35 @@ export function CameraActions() {
             type="button"
             className="cam-btn"
             aria-pressed={compare}
-            aria-label="Tahan untuk bandingkan"
-            title="Tahan untuk bandingkan"
+            aria-label={t('actions.compare')}
+            title={t('actions.compare')}
             {...hold}
           >
             <CompareIcon />
           </button>
         )}
         {hasEffect && (
-          <button type="button" className="cam-btn" aria-label="Hapus semua efek" title="Hapus semua efek" onClick={clearAll}>
+          <button
+            type="button"
+            className="cam-btn"
+            aria-label={t('actions.clearAll')}
+            title={t('actions.clearAll')}
+            onClick={clearAll}
+          >
             <ResetIcon />
           </button>
         )}
         <div className="bg-menu" ref={bgRef}>
           {bgOpen && (
-            <div className="bg-picker" role="radiogroup" aria-label="Latar belakang">
+            <div className="bg-picker" role="radiogroup" aria-label={t('actions.background')}>
               {BACKGROUND_OPTIONS.map((o) => (
                 <button
                   key={o.code}
                   type="button"
                   role="radio"
                   aria-checked={background === o.code}
-                  aria-label={o.label}
-                  title={o.label}
+                  aria-label={t(`bg.${o.code}`)}
+                  title={t(`bg.${o.code}`)}
                   className="bg-picker__opt"
                   style={o.swatch ? { background: o.swatch } : undefined}
                   onClick={() => pick(o.code)}
@@ -113,8 +122,8 @@ export function CameraActions() {
             type="button"
             className={`cam-btn${background !== 'none' ? ' cam-btn--on' : ''}`}
             aria-expanded={bgOpen}
-            aria-label={`Latar belakang: ${bgLabel}`}
-            title="Latar belakang"
+            aria-label={t('actions.backgroundCurrent', { name: bgLabel })}
+            title={t('actions.background')}
             disabled={!engine}
             onClick={() => setBgOpen((v) => !v)}
           >
@@ -124,15 +133,15 @@ export function CameraActions() {
         <button
           type="button"
           className="cam-btn cam-btn--primary"
-          aria-label={busy ? 'Menyimpan foto' : 'Ambil foto'}
-          title="Ambil foto"
+          aria-label={busy ? t('actions.photoSaving') : t('actions.photo')}
+          title={t('actions.photo')}
           disabled={!engine || busy}
           onClick={() => void snap()}
         >
           {busy ? <span className="cam-btn__spin" aria-hidden="true" /> : <CameraIcon />}
         </button>
       </div>
-      {compare && <div className="compare-badge">Tanpa makeup</div>}
+      {compare && <div className="compare-badge">{t('actions.compareBadge')}</div>}
       {toast && (
         <div className="toast" role="status">
           {toast}

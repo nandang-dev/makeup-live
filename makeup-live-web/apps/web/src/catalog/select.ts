@@ -27,7 +27,9 @@ export function searchProducts(catalog: Catalog, products: Product[], query: str
   if (!words.length) return products;
   return products.filter((p) => {
     const brand = catalog.brands.find((b) => b.code === p.brand_code)?.name ?? '';
-    const text = [brand, p.name, p.description ?? '', ...p.shades.map((s) => s.name)].join(' ').toLowerCase();
+    // Deskripsi semua bahasa ikut dicari: kata kunci bisa dalam bahasa mana pun.
+    const desc = p.description ? Object.values(p.description) : [];
+    const text = [brand, p.name, ...desc, ...p.shades.map((s) => s.name)].join(' ').toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
@@ -48,8 +50,15 @@ export function effectsFor(catalog: Catalog, selection: SelectionMap): Record<Ef
   return out;
 }
 
-const IDR = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const priceFormats = new Map<string, Intl.NumberFormat>();
 
-export function formatPrice(price: number | null): string | null {
-  return price === null ? null : IDR.format(price);
+/** Harga rupiah dalam format bahasa `intl` (mis. `id-ID`, `en-US`, `ar`). */
+export function formatPrice(price: number | null, intl = 'id-ID'): string | null {
+  if (price === null) return null;
+  let f = priceFormats.get(intl);
+  if (!f) {
+    f = new Intl.NumberFormat(intl, { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+    priceFormats.set(intl, f);
+  }
+  return f.format(price);
 }

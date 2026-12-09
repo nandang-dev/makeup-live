@@ -27,7 +27,7 @@ const CODE_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 /** Tag gaya yang dikenal panduan bentuk wajah → nama tampilan. */
 const KNOWN_TAGS: [string, string][] = [
-  ...new Map(Object.values(FACE_SHAPE_GUIDE).flatMap((g) => g.hair.flatMap((t) => (t.tag ? [[t.tag, t.name] as const] : [])))),
+  ...new Map(Object.values(FACE_SHAPE_GUIDE.id).flatMap((g) => g.hair.flatMap((t) => (t.tag ? [[t.tag, t.name] as const] : [])))),
 ];
 
 function slug(file: string): string {

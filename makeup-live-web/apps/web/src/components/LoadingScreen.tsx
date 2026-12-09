@@ -1,13 +1,16 @@
+import { useT, type MessageKey } from '../i18n';
+
 /** Tahap layar loading awal (urutan tampil). */
 export type BootStage = 'download' | 'init' | 'camera';
 
-const STEPS: { stage: BootStage; label: string; hint: string }[] = [
-  { stage: 'download', label: 'Mengunduh mesin AI', hint: '±18 MB pada kunjungan pertama, berikutnya dari cache' },
-  { stage: 'init', label: 'Menyiapkan mesin', hint: 'Mengaktifkan pemrosesan wajah di perangkat ini' },
-  { stage: 'camera', label: 'Menyalakan kamera', hint: 'Izinkan akses kamera bila diminta' },
+const STEPS: { stage: BootStage; label: MessageKey; hint: MessageKey }[] = [
+  { stage: 'download', label: 'loading.download', hint: 'loading.downloadHint' },
+  { stage: 'init', label: 'loading.init', hint: 'loading.initHint' },
+  { stage: 'camera', label: 'loading.camera', hint: 'loading.cameraHint' },
 ];
 
 export function LoadingScreen({ stage, progress }: { stage: BootStage; progress: number }) {
+  const t = useT();
   const current = STEPS.findIndex((s) => s.stage === stage);
   // Bilah utama: unduhan = 0–80%, siapkan mesin = 80–90%, kamera = 90–100%.
   const overall = stage === 'download' ? progress * 0.8 : stage === 'init' ? 0.85 : 0.95;
@@ -26,7 +29,7 @@ export function LoadingScreen({ stage, progress }: { stage: BootStage; progress:
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        aria-label="Progres pemuatan"
+        aria-label={t('loading.progress')}
       >
         <div className="loading__fill" style={{ width: `${percent}%` }} />
       </div>
@@ -42,10 +45,10 @@ export function LoadingScreen({ stage, progress }: { stage: BootStage; progress:
               </span>
               <span>
                 <span className="loading__label">
-                  {s.label}
+                  {t(s.label)}
                   {s.stage === 'download' && state === 'active' && ` · ${Math.round(progress * 100)}%`}
                 </span>
-                {state === 'active' && <span className="loading__hint">{s.hint}</span>}
+                {state === 'active' && <span className="loading__hint">{t(s.hint)}</span>}
               </span>
             </li>
           );

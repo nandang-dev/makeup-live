@@ -24,7 +24,6 @@ export interface Hair3DManifest {
 
 export const HAIR3D_MANIFEST_URL = '/models/hair3d/manifest.json';
 
-export const HAIR_LENGTH_LABEL: Record<HairLength, string> = { short: 'Pendek', medium: 'Sedang', long: 'Panjang' };
 
 /** Warna rambut 3D bila belum ada shade Cat Rambut yang dipilih (hitam alami). */
 export const DEFAULT_HAIR3D_COLOR = '#1b1512';

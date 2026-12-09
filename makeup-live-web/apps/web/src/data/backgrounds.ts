@@ -4,7 +4,6 @@ export type BackgroundCode = 'none' | 'blur' | 'studio' | 'blush' | 'sunset' | '
 
 interface Preset {
   code: Exclude<BackgroundCode, 'none' | 'blur'>;
-  label: string;
   /** Warna tengah → tepi gradasi radial, lalu warna bokeh. */
   inner: string;
   outer: string;
@@ -12,25 +11,24 @@ interface Preset {
 }
 
 const PRESETS: readonly Preset[] = [
-  { code: 'studio', label: 'Studio', inner: '#f4f1ee', outer: '#b9b1aa', bokeh: '#ffffff' },
-  { code: 'blush', label: 'Blush', inner: '#fbe3e6', outer: '#d98c9b', bokeh: '#fff4f6' },
-  { code: 'sunset', label: 'Senja', inner: '#ffd8b0', outer: '#8e6fb3', bokeh: '#ffe9c9' },
-  { code: 'sage', label: 'Sage', inner: '#e3ecdf', outer: '#7f9a7c', bokeh: '#f6fff2' },
+  { code: 'studio', inner: '#f4f1ee', outer: '#b9b1aa', bokeh: '#ffffff' },
+  { code: 'blush', inner: '#fbe3e6', outer: '#d98c9b', bokeh: '#fff4f6' },
+  { code: 'sunset', inner: '#ffd8b0', outer: '#8e6fb3', bokeh: '#ffe9c9' },
+  { code: 'sage', inner: '#e3ecdf', outer: '#7f9a7c', bokeh: '#f6fff2' },
 ];
 
+/** Label diterjemahkan lewat kunci `bg.<code>`. */
 export interface BackgroundOption {
   code: BackgroundCode;
-  label: string;
   /** Latar CSS untuk tombol pilihan; null = ikon khusus (asli/buram). */
   swatch: string | null;
 }
 
 export const BACKGROUND_OPTIONS: readonly BackgroundOption[] = [
-  { code: 'none', label: 'Latar asli', swatch: null },
-  { code: 'blur', label: 'Buram', swatch: null },
+  { code: 'none', swatch: null },
+  { code: 'blur', swatch: null },
   ...PRESETS.map((p) => ({
     code: p.code,
-    label: p.label,
     swatch: `radial-gradient(circle at 50% 40%, ${p.inner}, ${p.outer})`,
   })),
 ];

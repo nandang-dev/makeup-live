@@ -71,6 +71,13 @@ Catat baris metrik kecil di bawah kartu (P/L, dahi, rahang, dagu) per orang bese
 
 Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
 
+## Bahasa (i18n)
+
+- Indonesia, English, العربية (RTL). Urutan: `?lang=id|en|ar` → pilihan tersimpan (localStorage) → bahasa browser → Indonesia. Pemilih bahasa di layar awal dan top bar.
+- Kamus di `apps/web/src/i18n/messages/` (`id.ts` = sumber; `en.ts`/`ar.ts` wajib punya kunci yang sama, dicek TypeScript + test). Plural via `Intl.PluralRules`; angka Arab memakai digit Latin.
+- Katalog: `categories[].name` dan `products[].description` boleh teks biasa (dianggap Indonesia) atau objek `{ "id": "...", "en": "...", "ar": "..." }`. Tanpa terjemahan, nama kategori memakai terjemahan bawaan aplikasi dan deskripsi memakai ringkasan otomatis.
+- CSS memakai properti logis (`inset-inline-*`, `margin-inline-*`, `text-align: start`) supaya tata letak ikut terbalik di RTL.
+
 ## Pemilihan produk
 
 - Tiap tab kategori: kotak cari (menempel bersama tab) → kartu produk (foto/ilustrasi, harga, titik warna) → detail produk (deskripsi + pilihan warna).

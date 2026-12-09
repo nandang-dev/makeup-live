@@ -1,6 +1,6 @@
 import type { EngineStats } from '@makeup-live/engine';
 import { useCallback, useEffect, useState } from 'react';
-import { catalogNameFrom, DEFAULT_CATALOG, loadCatalog } from './catalog/load';
+import { CatalogLoadError, catalogNameFrom, DEFAULT_CATALOG, loadCatalog } from './catalog/load';
 import type { Catalog } from './catalog/types';
 import { CatalogError } from './catalog/validate';
 import { loadHairAssets } from './data/hairAssets';
@@ -11,24 +11,34 @@ import { DebugPanel } from './components/DebugPanel';
 import { StatsBadge } from './components/StatsBadge';
 import { TopBar } from './components/TopBar';
 import { TryOnPanel } from './components/TryOnPanel';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { useLocale, useT, type Translate } from './i18n';
 import { useDebugStore } from './store/debugStore';
 import { useTryOnStore } from './store/tryOnStore';
 
-type Boot = { kind: 'loading' } | { kind: 'error'; message: string; issues: string[] } | { kind: 'ready' };
+/** Galat disimpan mentah; pesannya diterjemahkan saat render (ikut ganti bahasa). */
+type Boot = { kind: 'loading' } | { kind: 'error'; error: unknown } | { kind: 'ready' };
+
+function bootMessage(e: unknown, t: Translate): string {
+  if (e instanceof CatalogError) return t('boot.catalogBroken');
+  if (e instanceof CatalogLoadError) {
+    if (e.kind === 'network') return t('boot.catalogNetwork');
+    if (e.kind === 'not-found') return t('boot.catalogNotFound', { name: e.catalogName });
+    return t('boot.catalogHttp', { status: String(e.status) });
+  }
+  return e instanceof Error ? e.message : String(e);
+}
 
 /** Kendala perangkat yang bisa dicek sebelum kamera diminta. */
-function deviceProblem(): string | null {
-  if (!window.isSecureContext) return 'Kamera hanya bisa dipakai lewat HTTPS.';
-  if (!navigator.mediaDevices?.getUserMedia) return 'Browser ini tidak mendukung akses kamera. Coba Chrome atau Safari terbaru.';
-  if (!document.createElement('canvas').getContext('webgl2')) {
-    return 'Browser ini belum mendukung WebGL2. Coba Chrome atau Safari versi terbaru.';
-  }
+function deviceProblem(t: Translate): string | null {
+  if (!window.isSecureContext) return t('device.https');
+  if (!navigator.mediaDevices?.getUserMedia) return t('device.noCamera');
+  if (!document.createElement('canvas').getContext('webgl2')) return t('device.noWebgl2');
   return null;
 }
 
 /** Judul tab, warna tema, dan noindex untuk katalog selain bawaan. */
 function applyTheme(catalog: Catalog, catalogName: string): void {
-  document.title = `${catalog.theme.app_name} · Demo / Showcase`;
   document.documentElement.style.setProperty('--accent', catalog.theme.primary_color);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', catalog.theme.primary_color);
   if (catalogName !== DEFAULT_CATALOG && !document.querySelector('meta[name="robots"]')) {
@@ -40,26 +50,27 @@ function applyTheme(catalog: Catalog, catalogName: string): void {
 }
 
 function Intro({ catalog, onStart }: { catalog: Catalog; onStart: () => void }) {
-  const problem = deviceProblem();
+  const t = useT();
+  const problem = deviceProblem(t);
   return (
     <main className="intro">
-      <span className="demo-badge">Demo / Showcase</span>
+      <div className="intro__lang">
+        <LanguageSwitcher />
+      </div>
+      <span className="demo-badge">{t('app.demoBadge')}</span>
       <h1>{catalog.theme.app_name}</h1>
-      <p className="intro__tag">Coba lipstik, blush, eyeshadow, dan warna rambut langsung di wajah Anda.</p>
+      <p className="intro__tag">{t('intro.tagline')}</p>
       <p className="intro__privacy">
-        Video kamera diproses langsung di perangkat ini dan <strong>tidak dikirim ke server mana pun</strong>.
+        {t('intro.privacy')} <strong>{t('intro.privacyStrong')}</strong>.
       </p>
       {problem ? (
         <p className="intro__error">{problem}</p>
       ) : (
         <button type="button" className="intro__start" onClick={onStart}>
-          Mulai kamera
+          {t('intro.start')}
         </button>
       )}
-      <p className="disclaimer">
-        Merek dan produk yang ditampilkan milik pemiliknya masing-masing; aplikasi ini tidak berafiliasi dengan mereka.
-        Warna dan harga adalah perkiraan.
-      </p>
+      <p className="disclaimer">{t('intro.disclaimer')}</p>
     </main>
   );
 }
@@ -74,6 +85,15 @@ export function App() {
   const [started, setStarted] = useState(false);
   const [stats, setStats] = useState<EngineStats | null>(null);
   const onStats = useCallback((s: EngineStats) => setStats(s), []);
+  const t = useT();
+  const locale = useLocale();
+
+  // Judul tab mengikuti bahasa aktif.
+  const appName = catalog?.theme.app_name;
+  useEffect(() => {
+    if (appName) document.title = `${appName} · ${t('app.demoBadge')}`;
+    // `t` berganti tiap render; cukup ikut bahasa & nama app.
+  }, [appName, locale]);
 
   useEffect(() => {
     const name = catalogNameFrom(window.location.search);
@@ -88,11 +108,7 @@ export function App() {
       (e: unknown) => {
         if (cancelled) return;
         console.error('[makeup-live] katalog gagal dimuat', e);
-        setBoot({
-          kind: 'error',
-          message: e instanceof CatalogError ? 'Katalog produk rusak.' : e instanceof Error ? e.message : String(e),
-          issues: e instanceof CatalogError ? e.issues : [],
-        });
+        setBoot({ kind: 'error', error: e });
       },
     );
     return () => {
@@ -117,24 +133,26 @@ export function App() {
   if (boot.kind === 'loading' || (boot.kind === 'ready' && !catalog)) {
     return (
       <main className="intro">
-        <span className="spinner" aria-label="Memuat katalog" />
+        <span className="spinner" aria-label={t('boot.loadingCatalog')} />
       </main>
     );
   }
   if (boot.kind === 'error') {
+    const issues = boot.error instanceof CatalogError ? boot.error.issues : [];
     return (
       <main className="intro">
         <h1>Makeup Live</h1>
-        <p className="intro__error">{boot.message}</p>
-        {boot.issues.length > 0 && (
-          <ul className="issues">
-            {boot.issues.slice(0, 10).map((i) => (
+        <p className="intro__error">{bootMessage(boot.error, t)}</p>
+        {issues.length > 0 && (
+          // Rincian teknis untuk pengelola katalog (sengaja tidak diterjemahkan).
+          <ul className="issues" lang="id" dir="ltr">
+            {issues.slice(0, 10).map((i) => (
               <li key={i}>{i}</li>
             ))}
           </ul>
         )}
         <button type="button" className="btn" onClick={() => window.location.reload()}>
-          Muat ulang
+          {t('boot.reload')}
         </button>
       </main>
     );
