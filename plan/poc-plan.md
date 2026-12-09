@@ -113,7 +113,8 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 - [x] Stabilkan hasil (median 45 frame yang menghadap depan; frame menoleh diabaikan, kepala miring tetap dihitung).
 - [x] Kartu hasil: "Bentuk wajah Anda: Oval" + 4 rekomendasi gaya rambut dan 3 gaya hijab beserta alasannya, plus yang perlu dihindari.
 - [ ] Kalibrasi ambang dari ≥ 5 orang yang bentuk wajahnya sudah diketahui (catat metrik di kartu hasil).
-- [ ] Bila waktu cukup: overlay 2D (PNG transparan) gaya rambut terpilih, ditempel mengikuti posisi, skala, dan kemiringan kepala.
+- [x] Overlay 2D: mesin overlay (affine 4 titik jangkar, aset grayscale diwarnai GPU) + **coba hijab** (pashmina, segi empat × 8 warna) di tab Bentuk Wajah; tombol "Coba" di kartu rekomendasi, penanda ★ Cocok. Aset masih placeholder; spesifikasi aset di [`overlay-aset.md`](overlay-aset.md). (9 Des 2026)
+- [ ] Aset hijab final (desainer) + overlay gaya rambut.
 
 **E2E:** 5 orang mencoba, bentuk wajah konsisten di beberapa kali percobaan; overlay (bila ada) tidak melayang saat kepala bergerak.
 

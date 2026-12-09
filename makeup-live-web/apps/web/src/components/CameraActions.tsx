@@ -4,11 +4,11 @@ import { composeSnapshot, shareOrDownload } from '../util/snapshot';
 
 /** Tombol mengambang di atas kamera: bandingkan (tahan), reset, snapshot. */
 export function CameraActions() {
-  const { engine, catalog, selection, setCompare, clearAll } = useTryOnStore();
+  const { engine, catalog, selection, hijab, setCompare, clearAll } = useTryOnStore();
   const compare = useTryOnStore((s) => s.compare);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const hasEffect = Object.values(selection).some(Boolean);
+  const hasEffect = Object.values(selection).some(Boolean) || hijab !== null;
 
   const flash = (msg: string): void => {
     setToast(msg);

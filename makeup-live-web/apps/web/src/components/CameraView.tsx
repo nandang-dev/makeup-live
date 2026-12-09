@@ -1,6 +1,8 @@
 import { MakeupEngine, type EffectCategory, type EngineStats, type LoadEvent } from '@makeup-live/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectsFor } from '../catalog/select';
+import { HIJAB_STYLES } from '../data/overlays';
+import { loadOverlayImage } from '../util/overlayImage';
 import { useDebugStore } from '../store/debugStore';
 import { useTryOnStore } from '../store/tryOnStore';
 import { LoadingScreen, type BootStage } from './LoadingScreen';
@@ -32,7 +34,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const engineRef = useRef<MakeupEngine | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
-  const { catalog, selection, compare, setHairLoad, setEngine } = useTryOnStore();
+  const { catalog, selection, compare, hijab, setHairLoad, setEngine, setHijab } = useTryOnStore();
   const { showLandmarks, hairEvery } = useDebugStore();
   const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
 
@@ -98,6 +100,30 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
     engine.setShowLandmarks(showLandmarks);
     engine.setHairEvery(hairEvery);
   }, [status, effects, compare, showLandmarks, hairEvery]);
+
+  // Hijab: muat aset (sekali per gaya, di-cache) lalu pasang; ganti warna saja tidak memuat ulang.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const style = hijab ? HIJAB_STYLES.find((s) => s.code === hijab.style) : undefined;
+    if (!hijab || !style) {
+      engine.setOverlay(null);
+      return;
+    }
+    let stale = false;
+    loadOverlayImage(style.src).then(
+      (image) => {
+        if (!stale) engine.setOverlay({ image, anchors: style.anchors, tint: hijab.color });
+      },
+      (e: unknown) => {
+        console.error('[makeup-live] aset hijab gagal dimuat', e);
+        if (!stale) setHijab(null);
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [status, hijab, setHijab]);
 
   return (
     <div className="camera">

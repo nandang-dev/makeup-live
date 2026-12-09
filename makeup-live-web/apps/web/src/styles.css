@@ -239,7 +239,8 @@ body { overscroll-behavior: none; }
 .tabs button { flex: 1; padding: 6px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: var(--fg); font-size: 0.85rem; }
 .tabs button[aria-selected='true'] { background: var(--accent); border-color: var(--accent); }
 .tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.tips li { display: flex; flex-direction: column; font-size: 0.85rem; }
+.tips li { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
+.tips__text { flex: 1; display: flex; flex-direction: column; }
 .tips li span { color: var(--muted); font-size: 0.8rem; }
 
 /* Fase 3: aplikasi */
@@ -372,3 +373,9 @@ a.btn { text-decoration: none; display: inline-block; }
   .shades { flex-wrap: wrap; overflow-x: visible; }
   .shade-group__items { flex-wrap: wrap; }
 }
+
+/* Overlay hijab */
+.hijab { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.hijab__head { display: flex; align-items: baseline; gap: 8px; font-size: 0.9rem; }
+.chip-btn__badge { color: #ffd166; font-weight: 600; }
+.chip-btn[aria-pressed='true'] .chip-btn__badge { color: var(--accent); }

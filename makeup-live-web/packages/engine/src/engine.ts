@@ -1,8 +1,9 @@
 // MakeupEngine: kamera → pelacakan → render. Satu-satunya pintu masuk yang dipakai aplikasi.
-import { hexToLinear, type Rgb } from './color';
-import { Renderer, type FaceFx } from './gl/renderer';
+import { hexToLinear, hexToRgb, type Rgb } from './color';
+import { Renderer, type FaceFx, type OverlayLayer } from './gl/renderer';
 import { FaceShapeAnalyzer, type FaceShapeResult } from './faceShape';
 import { LightSampler } from './lightSampler';
+import { overlayCorners, overlayTransform, type OverlayAnchors, type OverlayParams } from './overlay';
 import { FaceTracker, FACE_POINT_COUNT } from './tracking/faceTracker';
 import { HairSegmenter, type HairMask } from './tracking/hairSegmenter';
 import { OneEuroArray } from './tracking/oneEuro';
@@ -63,6 +64,8 @@ export class MakeupEngine {
   private readyPending = false;
   private scan: FaceShapeScan | null = null;
   private compare = false;
+  private overlay: { anchors: OverlayAnchors; tint: Rgb | null; width: number; height: number } | null = null;
+  private overlayImage: OverlayParams['image'] | null = null;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -143,6 +146,29 @@ export class MakeupEngine {
     }
     this.effects.set(category, { params, color: hexToLinear(params.hex) });
     if (category === 'hair') void this.ensureHair();
+  }
+
+  /**
+   * Pasang overlay 2D (hijab/gaya rambut) yang mengikuti wajah; null = lepas.
+   * Gambar hanya diunggah ulang ke GPU bila objeknya berganti (ganti warna saja murah).
+   */
+  setOverlay(params: OverlayParams | null): void {
+    if (!params) {
+      this.overlay = null;
+      this.overlayImage = null;
+      this.renderer.setOverlayImage(null);
+      return;
+    }
+    if (params.image !== this.overlayImage) {
+      this.renderer.setOverlayImage(params.image);
+      this.overlayImage = params.image;
+    }
+    this.overlay = {
+      anchors: params.anchors,
+      tint: params.tint ? hexToRgb(params.tint) : null,
+      width: params.image.width,
+      height: params.image.height,
+    };
   }
 
   /** Mode bandingkan: tampilkan wajah asli tanpa efek (efek tetap tersimpan). */
@@ -256,7 +282,7 @@ export class MakeupEngine {
     const lipFx = this.effects.get('lipstick');
     const blushFx = this.effects.get('blush');
     const shadowFx = this.effects.get('eyeshadow');
-    const anyFace = !!(lipFx || blushFx || shadowFx);
+    const anyFace = !!(lipFx || blushFx || shadowFx || this.overlay); // overlay butuh cahaya kulit
     if (this.frameNo % LIGHT_EVERY === 0) {
       this.light.update(video, anyFace ? points : null, !!lipFx, hairFx ? this.lastHairMask : null);
     }
@@ -274,6 +300,7 @@ export class MakeupEngine {
         ? // Saat bandingkan, mask tetap diunggah (opacity 0) supaya tidak tertinggal saat dilepas.
           { mask: newHairMask, color: hairFx.color, opacity: show ? hairFx.params.opacity : 0, refLum: this.light.hairLum }
         : null,
+      overlay: show && points ? this.overlayLayer(points) : null,
       debugPoints: this.showLandmarks && points ? points : null,
     });
 
@@ -283,6 +310,16 @@ export class MakeupEngine {
       this.onLoad({ stage: 'ready' });
     }
     this.emitStats(now);
+  }
+
+  private overlayLayer(points: Float32Array): OverlayLayer | null {
+    const ov = this.overlay;
+    if (!ov) return null;
+    const m = overlayTransform(ov.anchors, points);
+    if (!m) return null;
+    // Ruangan gelap → kain ikut lebih gelap supaya tidak "menyala" di atas video.
+    const shade = Math.min(1.15, Math.max(0.6, Math.sqrt(this.light.skinLum / 0.2)));
+    return { corners: overlayCorners(m, ov.width, ov.height), tint: ov.tint, shade };
   }
 
   private feedScan(scan: FaceShapeScan, points: Float32Array): void {

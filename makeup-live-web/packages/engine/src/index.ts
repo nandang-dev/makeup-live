@@ -8,3 +8,4 @@ export {
   type FaceShape,
   type FaceShapeResult,
 } from './faceShape';
+export { type OverlayAnchors, type OverlayParams } from './overlay';
