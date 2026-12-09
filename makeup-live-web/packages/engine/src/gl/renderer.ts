@@ -165,7 +165,12 @@ void main() {
   float eyeOpen = smoothstep(0.25, 0.75, fm.b);
 
   if (uBaldOn > 0.5) {
-    float r = smoothstep(0.12, 0.45, texture(uHairMask, vUv).r);
+    // Mask sedikit diburamkan (5 sampel) supaya batas isian tidak tajam seperti tempelan.
+    vec2 hs = 4.0 / uSize;
+    float hm = (2.0 * texture(uHairMask, vUv).r
+      + texture(uHairMask, vUv + vec2(hs.x, 0.0)).r + texture(uHairMask, vUv - vec2(hs.x, 0.0)).r
+      + texture(uHairMask, vUv + vec2(0.0, hs.y)).r + texture(uHairMask, vUv - vec2(0.0, hs.y)).r) / 6.0;
+    float r = smoothstep(0.1, 0.5, hm);
     // Alis, kumis, jenggot kadang ikut ditandai rambut: lindungi wajah bagian alis-dagu.
     vec2 kv = px - uKeep.xy;
     float ka = dot(kv, uKeepDir) / uKeep.z;
