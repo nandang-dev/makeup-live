@@ -13,7 +13,7 @@ function Tabs({ catalog }: { catalog: Catalog }) {
       const sel = selection[c.code];
       return { code: c.code as TabCode, name: c.name, dot: sel ? (findShade(catalog, sel)?.shade.hex ?? null) : null };
     }),
-    { code: 'face-shape', name: '✦ Bentuk Wajah', dot: null },
+    { code: 'face-shape', name: 'Gaya Rambut', dot: null },
   ];
   return (
     <div className="cat-tabs" role="tablist" aria-label="Kategori">

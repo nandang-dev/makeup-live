@@ -1,54 +1,63 @@
-import { HAIR3D_COLORS, HAIR_LENGTH_LABEL, type Hair3DManifest } from '../data/hair3dAssets';
+import { findShade } from '../catalog/select';
+import { HAIR_LENGTH_LABEL, type Hair3DManifest } from '../data/hair3dAssets';
 import { useTryOnStore } from '../store/tryOnStore';
 
 /** Rambut 3D: ikut menoleh/menunduk, tertutup kepala dengan benar. */
 function Hairstyle3D({ manifest }: { manifest: Hair3DManifest }) {
   const style = useTryOnStore((s) => s.hair3dStyle);
-  const color = useTryOnStore((s) => s.hair3dColor);
   const load = useTryOnStore((s) => s.hair3dLoad);
   const setStyle = useTryOnStore((s) => s.setHair3DStyle);
-  const setColor = useTryOnStore((s) => s.setHair3DColor);
+  const catalog = useTryOnStore((s) => s.catalog);
+  const dye = useTryOnStore((s) => s.selection.hair);
+  const setTab = useTryOnStore((s) => s.setTab);
+  const dyeShade = catalog && dye ? findShade(catalog, dye) : null;
+  const hasDyeTab = !!catalog?.categories.some((c) => c.code === 'hair');
   const { source } = manifest;
   // Panjang dulu: paling terasa bedanya saat dicoba.
   const order = { long: 0, medium: 1, short: 2 } as const;
   const sorted = [...manifest.styles].sort((a, b) => order[a.length] - order[b.length]);
 
   return (
-    <section className="hair-try">
-      <strong>Coba gaya rambut 3D</strong>
-      <div className="chips" aria-label="Gaya rambut">
-        <button type="button" className="chip-btn" aria-pressed={!style} onClick={() => setStyle(null)}>
-          Rambut asli
+    <section className="hair-try hair-try--3d">
+      <div className="style-grid" role="radiogroup" aria-label="Gaya rambut">
+        <button
+          type="button"
+          role="radio"
+          className="style-card"
+          aria-checked={!style}
+          onClick={() => setStyle(null)}
+        >
+          <span className="style-card__img style-card__img--none" aria-hidden="true" />
+          <span className="style-card__name">Rambut asli</span>
         </button>
         {sorted.map((a) => (
           <button
             key={a.code}
             type="button"
-            className="chip-btn"
-            aria-pressed={style === a.code}
+            role="radio"
+            className="style-card"
+            aria-checked={style === a.code}
             onClick={() => setStyle(a.code)}
           >
-            {a.name} · {HAIR_LENGTH_LABEL[a.length]}
+            {a.thumb ? (
+              <img className="style-card__img" src={a.thumb} alt="" loading="lazy" />
+            ) : (
+              <span className="style-card__img" aria-hidden="true" />
+            )}
+            <span className="style-card__name">{a.name}</span>
+            <span className="style-card__meta">{HAIR_LENGTH_LABEL[a.length]}</span>
+            {style === a.code && load === 'loading' && <span className="style-card__spinner" aria-label="Memuat" />}
           </button>
         ))}
       </div>
-      {style && (
-        <div className="swatches" role="group" aria-label="Warna rambut">
-          {HAIR3D_COLORS.map((c) => (
-            <button
-              key={c.hex}
-              type="button"
-              className="swatch"
-              title={c.name}
-              aria-label={c.name}
-              aria-pressed={color === c.hex}
-              style={{ background: c.hex }}
-              onClick={() => setColor(c.hex)}
-            />
-          ))}
-        </div>
+      {style && hasDyeTab && (
+        <p className="hint">
+          Warna: {dyeShade ? dyeShade.shade.name : 'hitam alami'}.{' '}
+          <button type="button" className="link-btn" onClick={() => setTab('hair')}>
+            {dyeShade ? 'Ganti di Cat Rambut' : 'Pilih warna di Cat Rambut'}
+          </button>
+        </p>
       )}
-      {load === 'loading' && <span className="hint">Memuat model rambut…</span>}
       {load === 'error' && <span className="hint">Model rambut gagal dimuat. Coba lagi.</span>}
       {source.author && (
         <p className="hint">

@@ -1,6 +1,8 @@
 import { MakeupEngine, type EffectCategory, type EngineStats, type LoadEvent } from '@makeup-live/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectsFor } from '../catalog/select';
+import { backgroundImage } from '../data/backgrounds';
+import { DEFAULT_HAIR3D_COLOR } from '../data/hair3dAssets';
 import { loadOverlayImage } from '../util/overlayImage';
 import { useDebugStore } from '../store/debugStore';
 import { useTryOnStore } from '../store/tryOnStore';
@@ -35,7 +37,8 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
   const { catalog, selection, compare, hairAssets, hairstyle, setHairLoad, setEngine, setHairstyle } = useTryOnStore();
-  const { hair3d, hair3dStyle, hair3dColor, setHair3DStyle, setHair3DLoad } = useTryOnStore();
+  const { hair3d, hair3dStyle, setHair3DStyle, setHair3DLoad } = useTryOnStore();
+  const { background, setBackground, setBackgroundLoad } = useTryOnStore();
   const { showLandmarks, hairEvery } = useDebugStore();
   const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
 
@@ -126,6 +129,9 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
     };
   }, [status, hairAssets, hairstyle, setHairstyle]);
 
+  // Warna rambut 3D mengikuti shade Cat Rambut yang dipilih (rambut asli toh dihapus saat gaya 3D aktif).
+  const hair3dColor = effects?.hair?.hex ?? DEFAULT_HAIR3D_COLOR;
+
   // Gaya rambut 3D: three.js + model diunduh saat gaya pertama dipilih.
   useEffect(() => {
     const engine = engineRef.current;
@@ -159,6 +165,32 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
       stale = true;
     };
   }, [status, hair3d, hair3dStyle, hair3dColor, setHair3DStyle, setHair3DLoad]);
+
+  // Latar belakang: model segmentasi orang diunduh saat latar pertama dipilih.
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (background === 'none') {
+      void engine.setBackground(null);
+      setBackgroundLoad('idle');
+      return;
+    }
+    const image = backgroundImage(background);
+    let stale = false;
+    setBackgroundLoad('loading');
+    engine.setBackground(image ? { kind: 'image', image } : { kind: 'blur' }).then(
+      () => !stale && setBackgroundLoad('ready'),
+      (e: unknown) => {
+        console.error('[makeup-live] model latar belakang gagal dimuat', e);
+        if (stale) return;
+        setBackgroundLoad('error');
+        setBackground('none');
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [status, background, setBackground, setBackgroundLoad]);
 
   const live = status.kind === 'running' ? ' camera__canvas--live' : '';
   return (
