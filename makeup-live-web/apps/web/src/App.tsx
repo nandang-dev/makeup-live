@@ -4,7 +4,7 @@ import { CameraView } from './components/CameraView';
 import { SpikePanel } from './components/SpikePanel';
 import { StatsBadge } from './components/StatsBadge';
 
-/** Halaman spike Fase 0: uji realisme lipstik + rambut dan fps di HP. Bukan UI final. */
+/** Halaman uji Fase 0–1: realisme lipstik, blush, eyeshadow, rambut dan fps di HP. Bukan UI final. */
 export function App() {
   const [started, setStarted] = useState(false);
   const [stats, setStats] = useState<EngineStats | null>(null);
@@ -14,7 +14,7 @@ export function App() {
     return (
       <main className="intro">
         <h1>Makeup Live</h1>
-        <p className="intro__tag">Spike Fase 0: uji kamera, lipstik &amp; cat rambut</p>
+        <p className="intro__tag">Halaman uji: lipstik, blush, eyeshadow &amp; cat rambut</p>
         <p className="intro__privacy">
           Video kamera diproses langsung di perangkat ini dan <strong>tidak dikirim ke server mana pun</strong>.
         </p>

@@ -1,6 +1,6 @@
-import { MakeupEngine, type EngineStats, type LoadEvent } from '@makeup-live/engine';
+import { MakeupEngine, type EffectCategory, type EngineStats, type LoadEvent } from '@makeup-live/engine';
 import { useEffect, useRef, useState } from 'react';
-import { useSpikeStore } from '../store/spikeStore';
+import { useSpikeStore, type LayerState } from '../store/spikeStore';
 import { LoadingScreen, type BootStage } from './LoadingScreen';
 
 type Status =
@@ -24,7 +24,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const engineRef = useRef<MakeupEngine | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
-  const { lipstick, hair, showLandmarks, hairEvery, setHairLoad } = useSpikeStore();
+  const { lipstick, blush, eyeshadow, hair, showLandmarks, hairEvery, setHairLoad } = useSpikeStore();
 
   useEffect(() => {
     let cancelled = false;
@@ -81,11 +81,15 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    engine.setEffect('lipstick', lipstick.on ? { hex: lipstick.hex, opacity: lipstick.opacity, finish: 'matte' } : null);
-    engine.setEffect('hair', hair.on ? { hex: hair.hex, opacity: hair.opacity, finish: 'matte' } : null);
+    const apply = (category: EffectCategory, l: LayerState): void =>
+      engine.setEffect(category, l.on ? { hex: l.hex, opacity: l.opacity, finish: l.finish } : null);
+    apply('lipstick', lipstick);
+    apply('blush', blush);
+    apply('eyeshadow', eyeshadow);
+    apply('hair', hair);
     engine.setShowLandmarks(showLandmarks);
     engine.setHairEvery(hairEvery);
-  }, [status, lipstick, hair, showLandmarks, hairEvery]);
+  }, [status, lipstick, blush, eyeshadow, hair, showLandmarks, hairEvery]);
 
   return (
     <div className="camera">

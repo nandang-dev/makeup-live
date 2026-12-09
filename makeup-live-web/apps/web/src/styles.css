@@ -185,7 +185,10 @@ body { overscroll-behavior: none; }
   gap: 10px;
   padding: 12px 12px max(12px, env(safe-area-inset-bottom));
   background: var(--panel);
+  max-height: 45vh; /* 4 baris kontrol: jangan menutupi wajah di HP */
+  overflow-y: auto;
 }
+.panel__row select { background: transparent; color: inherit; border: 1px solid var(--muted); border-radius: 6px; padding: 4px; }
 .panel__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .panel__row--debug { font-size: 0.8rem; color: var(--muted); }
 
@@ -208,5 +211,5 @@ body { overscroll-behavior: none; }
 /* Tablet/desktop: kamera di tengah, panel di samping */
 @media (min-width: 900px) {
   .app { flex-direction: row; }
-  .panel { width: 360px; justify-content: center; }
+  .panel { width: 360px; justify-content: center; max-height: none; }
 }

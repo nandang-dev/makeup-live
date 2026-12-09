@@ -1,4 +1,14 @@
-import { HAIR_SWATCHES, LIP_SWATCHES, useSpikeStore } from '../store/spikeStore';
+import type { Finish } from '@makeup-live/engine';
+import {
+  BLUSH_SWATCHES,
+  HAIR_SWATCHES,
+  LIP_SWATCHES,
+  SHADOW_SWATCHES,
+  useSpikeStore,
+  type LayerKey,
+} from '../store/spikeStore';
+
+const FINISH_LABEL: Record<Finish, string> = { matte: 'Matte', satin: 'Satin', glossy: 'Glossy', shimmer: 'Shimmer' };
 
 function Swatches({ colors, value, onPick }: { colors: readonly string[]; value: string; onPick: (hex: string) => void }) {
   return (
@@ -33,7 +43,18 @@ function HairLoadChip() {
   return null;
 }
 
-function LayerControls({ layer, label, colors }: { layer: 'lipstick' | 'hair'; label: string; colors: readonly string[] }) {
+function LayerControls({
+  layer,
+  label,
+  colors,
+  finishes,
+}: {
+  layer: LayerKey;
+  label: string;
+  colors: readonly string[];
+  /** Pilihan finish; kosong = tidak ditampilkan. */
+  finishes?: readonly Finish[];
+}) {
   const state = useSpikeStore((s) => s[layer]);
   const setLayer = useSpikeStore((s) => s.setLayer);
   return (
@@ -53,6 +74,19 @@ function LayerControls({ layer, label, colors }: { layer: 'lipstick' | 'hair'; l
         aria-label={`Intensitas ${label}`}
         onChange={(e) => setLayer(layer, { opacity: Number(e.target.value) })}
       />
+      {finishes && (
+        <select
+          aria-label={`Finish ${label}`}
+          value={state.finish}
+          onChange={(e) => setLayer(layer, { finish: e.target.value as Finish, on: true })}
+        >
+          {finishes.map((f) => (
+            <option key={f} value={f}>
+              {FINISH_LABEL[f]}
+            </option>
+          ))}
+        </select>
+      )}
       {layer === 'hair' && <HairLoadChip />}
     </section>
   );
@@ -62,7 +96,9 @@ export function SpikePanel() {
   const { showLandmarks, hairEvery, setShowLandmarks, setHairEvery } = useSpikeStore();
   return (
     <div className="panel">
-      <LayerControls layer="lipstick" label="Lipstik" colors={LIP_SWATCHES} />
+      <LayerControls layer="lipstick" label="Lipstik" colors={LIP_SWATCHES} finishes={['matte', 'satin', 'glossy', 'shimmer']} />
+      <LayerControls layer="blush" label="Blush" colors={BLUSH_SWATCHES} />
+      <LayerControls layer="eyeshadow" label="Eyeshadow" colors={SHADOW_SWATCHES} finishes={['matte', 'shimmer']} />
       <LayerControls layer="hair" label="Rambut" colors={HAIR_SWATCHES} />
       <section className="panel__row panel__row--debug">
         <label className="toggle">

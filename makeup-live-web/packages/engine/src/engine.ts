@@ -1,6 +1,6 @@
 // MakeupEngine: kamera → pelacakan → render. Satu-satunya pintu masuk yang dipakai aplikasi.
 import { hexToLinear, type Rgb } from './color';
-import { Renderer } from './gl/renderer';
+import { Renderer, type FaceFx } from './gl/renderer';
 import { LightSampler } from './lightSampler';
 import { FaceTracker, FACE_POINT_COUNT } from './tracking/faceTracker';
 import { HairSegmenter, type HairMask } from './tracking/hairSegmenter';
@@ -20,6 +20,10 @@ export interface EngineOptions {
 interface ActiveEffect {
   params: EffectParams;
   color: Rgb;
+}
+
+function faceFx(fx: ActiveEffect | undefined): FaceFx | null {
+  return fx ? { color: fx.color, opacity: fx.params.opacity, finish: fx.params.finish } : null;
 }
 
 /** Sampling cahaya tiap N frame (CPU, murah tapi tidak perlu tiap frame). */
@@ -215,14 +219,21 @@ export class MakeupEngine {
     }
 
     const lipFx = this.effects.get('lipstick');
+    const blushFx = this.effects.get('blush');
+    const shadowFx = this.effects.get('eyeshadow');
+    const anyFace = !!(lipFx || blushFx || shadowFx);
     if (this.frameNo % LIGHT_EVERY === 0) {
-      this.light.update(video, lipFx ? points : null, hairFx ? this.lastHairMask : null);
+      this.light.update(video, anyFace ? points : null, !!lipFx, hairFx ? this.lastHairMask : null);
     }
 
     this.renderer.render(video, {
-      lips: lipFx && points
-        ? { points, color: lipFx.color, opacity: lipFx.params.opacity, refLum: this.light.lipLum }
-        : null,
+      points,
+      lips: faceFx(lipFx),
+      blush: faceFx(blushFx),
+      eyeshadow: faceFx(shadowFx),
+      lipRef: this.light.lipLum,
+      skinRef: this.light.skinLum,
+      time: now / 1000,
       hair: hairFx
         ? { mask: newHairMask, color: hairFx.color, opacity: hairFx.params.opacity, refLum: this.light.hairLum }
         : null,

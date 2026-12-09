@@ -1,8 +1,13 @@
-/** Hasil akhir permukaan produk. Fase 0 baru merender `matte`; finish lain menyusul di Fase 1. */
+/**
+ * Hasil akhir permukaan produk.
+ * - Lipstik: keempatnya.
+ * - Eyeshadow: `matte` / `shimmer` (lainnya dirender seperti `satin`, sedikit kilau).
+ * - Blush & rambut: selalu dirender matte.
+ */
 export type Finish = 'matte' | 'satin' | 'glossy' | 'shimmer';
 
-/** Kategori efek yang dikenal engine. Fase 0: lipstik + rambut. */
-export type EffectCategory = 'lipstick' | 'hair';
+/** Kategori efek yang dikenal engine. Urutan tumpukan tetap: rambut → blush → eyeshadow → lipstik. */
+export type EffectCategory = 'lipstick' | 'blush' | 'eyeshadow' | 'hair';
 
 /** Parameter render satu efek. Engine tidak tahu brand/produk; hanya warna dan cara mengecatnya. */
 export interface EffectParams {
