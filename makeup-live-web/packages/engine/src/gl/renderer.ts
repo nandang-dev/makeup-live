@@ -7,7 +7,7 @@
 //   4. komposit ke canvas, urutan tetap: rambut → blush → eyeshadow → bibir.
 //      Recolor mempertahankan rasio luminans asli supaya tidak terlihat seperti stiker.
 //      Blush dihitung analitik (elips Gaussian) di shader, tanpa pass mask.
-//   5. overlay 2D (hijab/gaya rambut): quad bertekstur ditempel lewat affine, di atas semua efek
+//   5. overlay 2D (gaya rambut): quad bertekstur ditempel lewat affine, di atas semua efek
 //   6. (debug) titik landmark
 import type { Rgb } from '../color';
 import type { HairMask } from '../tracking/hairSegmenter';

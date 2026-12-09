@@ -1,4 +1,4 @@
-// Overlay 2D (hijab, gaya rambut): gambar ditempel ke wajah lewat transformasi affine dari 4 titik jangkar.
+// Overlay 2D (gaya rambut): gambar ditempel ke wajah lewat transformasi affine dari 4 titik jangkar.
 // Gambar mendefinisikan di mana dahi, dagu, dan kedua sisi wajah berada (piksel gambar); tiap frame
 // affine dicocokkan (least squares) ke landmark yang sama, jadi overlay ikut bergeser, berskala,
 // miring, dan menyempit saat kepala menoleh.

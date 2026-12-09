@@ -235,9 +235,6 @@ body { overscroll-behavior: none; }
 .shape-card__desc, .shape-card__avoid { margin: 0; font-size: 0.85rem; }
 .shape-card__avoid { color: var(--muted); }
 .shape-card__metrics { margin: 0; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.tabs { display: flex; gap: 6px; }
-.tabs button { flex: 1; padding: 6px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: var(--fg); font-size: 0.85rem; }
-.tabs button[aria-selected='true'] { background: var(--accent); border-color: var(--accent); }
 .tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .tips li { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
 .tips__text { flex: 1; display: flex; flex-direction: column; }
@@ -374,8 +371,26 @@ a.btn { text-decoration: none; display: inline-block; }
   .shade-group__items { flex-wrap: wrap; }
 }
 
-/* Overlay hijab */
-.hijab { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
-.hijab__head { display: flex; align-items: baseline; gap: 8px; font-size: 0.9rem; }
+/* Coba gaya rambut (overlay 2D) */
+.hair-try { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.hair-try .chips { flex-wrap: wrap; overflow-x: visible; }
+.shape-card__sub { margin: 4px 0 0; font-size: 0.85rem; font-weight: 600; }
 .chip-btn__badge { color: #ffd166; font-weight: 600; }
 .chip-btn[aria-pressed='true'] .chip-btn__badge { color: var(--accent); }
+
+/* Alat internal ?tool=hair */
+.tool { max-width: 1100px; height: 100%; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.tool h1 { margin: 0; font-size: 1.3rem; }
+.tool code { font-size: 0.8rem; }
+.tool__field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.tool__field input { padding: 8px; border-radius: 8px; border: 1px solid var(--muted); background: rgba(255, 255, 255, 0.06); color: var(--fg); font: inherit; }
+.tool__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.tool__card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 0.85rem; }
+.tool__card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tool__card header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool__card--rejected { opacity: 0.6; }
+.tool__card .chips { flex-wrap: wrap; overflow-x: visible; }
+.tool__preview { position: relative; background: repeating-conic-gradient(#555 0 25%, #888 0 50%) 0 0 / 16px 16px; border-radius: 8px; overflow: hidden; }
+.tool__preview img { display: block; width: 100%; height: auto; }
+.tool__dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #00e5ff; box-shadow: 0 0 0 2px #000; }
+.tool__footer { position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 0; background: var(--bg); }

@@ -1,4 +1,5 @@
 import type { FaceShapeResult, MakeupEngine } from '@makeup-live/engine';
+import type { HairAsset } from '../data/hairAssets';
 import { create } from 'zustand';
 import type { SelectionMap } from '../catalog/select';
 import type { Catalog, CategoryCode } from '../catalog/types';
@@ -24,8 +25,10 @@ interface TryOnState {
   hairLoad: HairLoad;
   /** Hasil pindai bentuk wajah terakhir (tetap ada saat pindah tab). */
   faceShape: FaceShapeResult | null;
-  /** Hijab yang sedang dicoba (overlay 2D); null = tidak ada. */
-  hijab: { style: string; color: string } | null;
+  /** Aset gaya rambut yang tersedia (dari manifest). */
+  hairAssets: HairAsset[];
+  /** Kode gaya rambut yang sedang dicoba (overlay 2D); null = tidak ada. */
+  hairstyle: string | null;
   setCatalog: (catalog: Catalog) => void;
   setTab: (tab: TabCode) => void;
   setBrand: (category: CategoryCode, brand: string | null) => void;
@@ -37,7 +40,8 @@ interface TryOnState {
   setEngine: (engine: MakeupEngine | null) => void;
   setHairLoad: (h: HairLoad) => void;
   setFaceShape: (r: FaceShapeResult | null) => void;
-  setHijab: (h: { style: string; color: string } | null) => void;
+  setHairAssets: (assets: HairAsset[]) => void;
+  setHairstyle: (code: string | null) => void;
 }
 
 export const useTryOnStore = create<TryOnState>((set) => ({
@@ -49,7 +53,8 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   engine: null,
   hairLoad: { state: 'idle' },
   faceShape: null,
-  hijab: null,
+  hairAssets: [],
+  hairstyle: null,
   setCatalog: (catalog) =>
     set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, brandFilter: {} }),
   setTab: (tab) => set({ tab }),
@@ -61,10 +66,11 @@ export const useTryOnStore = create<TryOnState>((set) => ({
       return { selection: { ...s.selection, [category]: same ? undefined : { product_code, shade_code } } };
     }),
   clear: (category) => set((s) => ({ selection: { ...s.selection, [category]: undefined } })),
-  clearAll: () => set({ selection: {}, hijab: null }),
+  clearAll: () => set({ selection: {}, hairstyle: null }),
   setCompare: (compare) => set({ compare }),
   setEngine: (engine) => set({ engine }),
   setHairLoad: (hairLoad) => set({ hairLoad }),
   setFaceShape: (faceShape) => set({ faceShape }),
-  setHijab: (hijab) => set({ hijab }),
+  setHairAssets: (hairAssets) => set({ hairAssets }),
+  setHairstyle: (hairstyle) => set({ hairstyle }),
 }));
