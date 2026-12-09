@@ -4,9 +4,11 @@ import { Renderer, type FaceFx, type OverlayLayer } from './gl/renderer';
 import { FaceShapeAnalyzer, type FaceShapeResult } from './faceShape';
 import { LightSampler } from './lightSampler';
 import { overlayCorners, overlayTransform, type OverlayAnchors, type OverlayParams } from './overlay';
+import type { Hair3DLayer, Hair3DStyle } from './hair3d/hair3dLayer';
 import { FaceTracker, FACE_POINT_COUNT } from './tracking/faceTracker';
 import { HairSegmenter, type HairMask } from './tracking/hairSegmenter';
 import { OneEuroArray } from './tracking/oneEuro';
+import { PoseSmoother } from './tracking/poseSmoother';
 import { loadVision, type VisionAssets } from './tracking/vision';
 import type { EffectCategory, EffectParams, EngineStats, LoadEvent } from './types';
 
@@ -17,6 +19,8 @@ export interface EngineOptions {
   idealWidth?: number;
   /** Progres pemuatan untuk layar loading (termasuk model rambut yang dimuat belakangan). */
   onLoad?: (e: LoadEvent) => void;
+  /** Kanvas transparan di atas kanvas utama (ukuran & CSS sama) untuk rambut 3D. Tanpa ini rambut 3D nonaktif. */
+  hair3dCanvas?: HTMLCanvasElement;
 }
 
 interface FaceShapeScan {
@@ -66,12 +70,17 @@ export class MakeupEngine {
   private compare = false;
   private overlay: { anchors: OverlayAnchors; tint: Rgb | null; width: number; height: number } | null = null;
   private overlayImage: OverlayParams['image'] | null = null;
+  private readonly poseSmoother = new PoseSmoother();
+  private hair3d: Hair3DLayer | null = null;
+  private hair3dLoading: Promise<Hair3DLayer> | null = null;
+  private hair3dActive = false;
 
   private constructor(
     canvas: HTMLCanvasElement,
     private readonly assets: VisionAssets,
     private readonly face: FaceTracker,
-    private readonly opts: Required<Omit<EngineOptions, 'onLoad'>>,
+    private readonly opts: Required<Omit<EngineOptions, 'onLoad' | 'hair3dCanvas'>>,
+    private readonly hair3dCanvas: HTMLCanvasElement | null,
     private readonly onLoad: (e: LoadEvent) => void,
   ) {
     this.renderer = new Renderer(canvas);
@@ -93,7 +102,7 @@ export class MakeupEngine {
     try {
       onLoad({ stage: 'init' });
       const face = await FaceTracker.create(assets);
-      return new MakeupEngine(canvas, assets, face, opts, onLoad);
+      return new MakeupEngine(canvas, assets, face, opts, options.hair3dCanvas ?? null, onLoad);
     } catch (e) {
       assets.release();
       throw e;
@@ -134,6 +143,8 @@ export class MakeupEngine {
     this.stop();
     this.face.close();
     this.hair?.close();
+    this.hair3d?.dispose();
+    this.hair3d = null;
     this.renderer.dispose();
     this.assets.release();
   }
@@ -169,6 +180,21 @@ export class MakeupEngine {
       width: params.image.width,
       height: params.image.height,
     };
+  }
+
+  /**
+   * Pasang gaya rambut 3D (null = lepas). Resolve setelah model termuat; reject bila gagal dimuat
+   * atau engine dibuat tanpa `hair3dCanvas`. three.js baru diunduh saat pertama kali dipakai.
+   */
+  async setHair3D(style: Hair3DStyle | null): Promise<void> {
+    this.hair3dActive = !!style;
+    if (!style) {
+      await this.hair3d?.setStyle(null);
+      return;
+    }
+    const layer = await this.ensureHair3D();
+    // Bisa saja sudah dilepas selagi three.js diunduh.
+    await layer.setStyle(this.hair3dActive ? style : null);
   }
 
   /** Mode bandingkan: tampilkan wajah asli tanpa efek (efek tetap tersimpan). */
@@ -207,8 +233,36 @@ export class MakeupEngine {
     scan?.reject(new Error('Pemindaian bentuk wajah dibatalkan'));
   }
 
-  snapshot(): Promise<Blob> {
-    return this.renderer.snapshot();
+  async snapshot(): Promise<Blob> {
+    const layer = this.hair3d;
+    if (!layer?.visible) return this.renderer.snapshot();
+    // Gabungkan kanvas utama + rambut 3D (keduanya preserveDrawingBuffer).
+    const base = this.renderer.canvas;
+    const out = document.createElement('canvas');
+    out.width = base.width;
+    out.height = base.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return this.renderer.snapshot();
+    ctx.drawImage(base, 0, 0);
+    ctx.drawImage(layer.element, 0, 0, out.width, out.height);
+    return new Promise((resolve, reject) =>
+      out.toBlob((b) => (b ? resolve(b) : reject(new Error('Snapshot gagal'))), 'image/png'),
+    );
+  }
+
+  private ensureHair3D(): Promise<Hair3DLayer> {
+    const canvas = this.hair3dCanvas;
+    if (!canvas) return Promise.reject(new Error('Rambut 3D butuh hair3dCanvas di EngineOptions'));
+    if (!this.hair3dLoading) {
+      this.hair3dLoading = import('./hair3d/hair3dLayer').then(
+        ({ Hair3DLayer }) => (this.hair3d = new Hair3DLayer(canvas)),
+        (e: unknown) => {
+          this.hair3dLoading = null;
+          throw e;
+        },
+      );
+    }
+    return this.hair3dLoading;
   }
 
   private ensureHair(): Promise<void> {
@@ -266,6 +320,8 @@ export class MakeupEngine {
     this.faceFound = sample.found;
     if (sample.found) this.smoother.filter(sample.points, ts / 1000);
     else this.smoother.reset();
+    const pose = sample.found && sample.pose && this.hair3dActive ? this.poseSmoother.smooth(sample.pose, ts / 1000) : null;
+    if (!pose) this.poseSmoother.reset();
     const points = sample.found ? sample.points : null;
     if (points && this.scan) this.feedScan(this.scan, points);
 
@@ -282,7 +338,7 @@ export class MakeupEngine {
     const lipFx = this.effects.get('lipstick');
     const blushFx = this.effects.get('blush');
     const shadowFx = this.effects.get('eyeshadow');
-    const anyFace = !!(lipFx || blushFx || shadowFx || this.overlay); // overlay butuh cahaya kulit
+    const anyFace = !!(lipFx || blushFx || shadowFx || this.overlay || this.hair3dActive); // overlay butuh cahaya kulit
     if (this.frameNo % LIGHT_EVERY === 0) {
       this.light.update(video, anyFace ? points : null, !!lipFx, hairFx ? this.lastHairMask : null);
     }
@@ -303,6 +359,10 @@ export class MakeupEngine {
       overlay: show && points ? this.overlayLayer(points) : null,
       debugPoints: this.showLandmarks && points ? points : null,
     });
+    if (this.hair3d) {
+      this.hair3d.setDebug(this.showLandmarks);
+      this.hair3d.render(show ? pose : null, video.videoWidth, video.videoHeight, this.roomShade());
+    }
 
     this.statFrames++;
     if (this.readyPending) {
@@ -317,9 +377,12 @@ export class MakeupEngine {
     if (!ov) return null;
     const m = overlayTransform(ov.anchors, points);
     if (!m) return null;
-    // Ruangan gelap → kain ikut lebih gelap supaya tidak "menyala" di atas video.
-    const shade = Math.min(1.15, Math.max(0.6, Math.sqrt(this.light.skinLum / 0.2)));
-    return { corners: overlayCorners(m, ov.width, ov.height), tint: ov.tint, shade };
+    return { corners: overlayCorners(m, ov.width, ov.height), tint: ov.tint, shade: this.roomShade() };
+  }
+
+  /** Ruangan gelap → overlay/rambut ikut lebih gelap supaya tidak "menyala" di atas video. */
+  private roomShade(): number {
+    return Math.min(1.15, Math.max(0.6, Math.sqrt(this.light.skinLum / 0.2)));
   }
 
   private feedScan(scan: FaceShapeScan, points: Float32Array): void {

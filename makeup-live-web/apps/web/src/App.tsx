@@ -4,6 +4,7 @@ import { catalogNameFrom, DEFAULT_CATALOG, loadCatalog } from './catalog/load';
 import type { Catalog } from './catalog/types';
 import { CatalogError } from './catalog/validate';
 import { loadHairAssets } from './data/hairAssets';
+import { loadHair3DManifest } from './data/hair3dAssets';
 import { CameraActions } from './components/CameraActions';
 import { CameraView } from './components/CameraView';
 import { DebugPanel } from './components/DebugPanel';
@@ -67,6 +68,7 @@ export function App() {
   const catalog = useTryOnStore((s) => s.catalog);
   const setCatalog = useTryOnStore((s) => s.setCatalog);
   const setHairAssets = useTryOnStore((s) => s.setHairAssets);
+  const setHair3D = useTryOnStore((s) => s.setHair3D);
   const debug = useDebugStore((s) => s.enabled);
   const [boot, setBoot] = useState<Boot>({ kind: 'loading' });
   const [started, setStarted] = useState(false);
@@ -104,10 +106,13 @@ export function App() {
     loadHairAssets()
       .then((a) => !cancelled && setHairAssets(a))
       .catch((e: unknown) => console.warn('[makeup-live] manifest gaya rambut gagal dimuat', e));
+    loadHair3DManifest()
+      .then((m) => !cancelled && setHair3D(m))
+      .catch((e: unknown) => console.warn('[makeup-live] manifest rambut 3D gagal dimuat', e));
     return () => {
       cancelled = true;
     };
-  }, [setHairAssets]);
+  }, [setHairAssets, setHair3D]);
 
   if (boot.kind === 'loading' || (boot.kind === 'ready' && !catalog)) {
     return (

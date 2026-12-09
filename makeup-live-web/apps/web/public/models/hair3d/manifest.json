@@ -1,0 +1,123 @@
+{
+  "occluder": "/models/hair3d/head-occluder.glb",
+  "source": {
+    "title": "FREE 21 Realtime man Hairstyles collection",
+    "author": "Vincent Page (https://sketchfab.com/vincentpage)",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+    "url": "https://sketchfab.com/3d-models/free-21-realtime-man-hairstyles-collection-6a876007572c464da5184eb99af0c5f7"
+  },
+  "styles": [
+    {
+      "code": "hair1",
+      "name": "Gaya 1",
+      "src": "/models/hair3d/hair1.glb",
+      "length": "medium",
+      "tris": 26555
+    },
+    {
+      "code": "hair2",
+      "name": "Gaya 2",
+      "src": "/models/hair3d/hair2.glb",
+      "length": "short",
+      "tris": 15000
+    },
+    {
+      "code": "hair3",
+      "name": "Gaya 3",
+      "src": "/models/hair3d/hair3.glb",
+      "length": "long",
+      "tris": 7080
+    },
+    {
+      "code": "hair4",
+      "name": "Gaya 4",
+      "src": "/models/hair3d/hair4.glb",
+      "length": "short",
+      "tris": 9708
+    },
+    {
+      "code": "hair5",
+      "name": "Gaya 5",
+      "src": "/models/hair3d/hair5.glb",
+      "length": "short",
+      "tris": 9001
+    },
+    {
+      "code": "hair6",
+      "name": "Gaya 6",
+      "src": "/models/hair3d/hair6.glb",
+      "length": "medium",
+      "tris": 4507
+    },
+    {
+      "code": "hair7",
+      "name": "Gaya 7",
+      "src": "/models/hair3d/hair7.glb",
+      "length": "long",
+      "tris": 3947
+    },
+    {
+      "code": "hair8",
+      "name": "Gaya 8",
+      "src": "/models/hair3d/hair8.glb",
+      "length": "short",
+      "tris": 4011
+    },
+    {
+      "code": "hair9",
+      "name": "Gaya 9",
+      "src": "/models/hair3d/hair9.glb",
+      "length": "short",
+      "tris": 7411
+    },
+    {
+      "code": "hair10",
+      "name": "Gaya 10",
+      "src": "/models/hair3d/hair10.glb",
+      "length": "short",
+      "tris": 8377
+    },
+    {
+      "code": "hair11",
+      "name": "Gaya 11",
+      "src": "/models/hair3d/hair11.glb",
+      "length": "short",
+      "tris": 9901
+    },
+    {
+      "code": "hair12",
+      "name": "Gaya 12",
+      "src": "/models/hair3d/hair12.glb",
+      "length": "short",
+      "tris": 6841
+    },
+    {
+      "code": "hair13",
+      "name": "Gaya 13",
+      "src": "/models/hair3d/hair13.glb",
+      "length": "long",
+      "tris": 7868
+    },
+    {
+      "code": "hair14",
+      "name": "Gaya 14",
+      "src": "/models/hair3d/hair14.glb",
+      "length": "long",
+      "tris": 9466
+    },
+    {
+      "code": "hair15",
+      "name": "Gaya 15",
+      "src": "/models/hair3d/hair15.glb",
+      "length": "long",
+      "tris": 9786
+    },
+    {
+      "code": "hair20",
+      "name": "Gaya 20",
+      "src": "/models/hair3d/hair20.glb",
+      "length": "long",
+      "tris": 11357
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import type { FaceShapeResult, MakeupEngine } from '@makeup-live/engine';
 import type { HairAsset } from '../data/hairAssets';
+import { HAIR3D_COLORS, type Hair3DManifest } from '../data/hair3dAssets';
 import { create } from 'zustand';
 import type { SelectionMap } from '../catalog/select';
 import type { Catalog, CategoryCode } from '../catalog/types';
@@ -29,6 +30,12 @@ interface TryOnState {
   hairAssets: HairAsset[];
   /** Kode gaya rambut yang sedang dicoba (overlay 2D); null = tidak ada. */
   hairstyle: string | null;
+  /** Gaya rambut 3D (dari manifest); null = belum ada aset. */
+  hair3d: Hair3DManifest | null;
+  /** Kode gaya rambut 3D yang sedang dicoba; null = rambut asli. */
+  hair3dStyle: string | null;
+  hair3dColor: string;
+  hair3dLoad: 'idle' | 'loading' | 'ready' | 'error';
   setCatalog: (catalog: Catalog) => void;
   setTab: (tab: TabCode) => void;
   setBrand: (category: CategoryCode, brand: string | null) => void;
@@ -42,6 +49,10 @@ interface TryOnState {
   setFaceShape: (r: FaceShapeResult | null) => void;
   setHairAssets: (assets: HairAsset[]) => void;
   setHairstyle: (code: string | null) => void;
+  setHair3D: (manifest: Hair3DManifest | null) => void;
+  setHair3DStyle: (code: string | null) => void;
+  setHair3DColor: (hex: string) => void;
+  setHair3DLoad: (state: TryOnState['hair3dLoad']) => void;
 }
 
 export const useTryOnStore = create<TryOnState>((set) => ({
@@ -55,6 +66,10 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   faceShape: null,
   hairAssets: [],
   hairstyle: null,
+  hair3d: null,
+  hair3dStyle: null,
+  hair3dColor: HAIR3D_COLORS[0]!.hex,
+  hair3dLoad: 'idle',
   setCatalog: (catalog) =>
     set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, brandFilter: {} }),
   setTab: (tab) => set({ tab }),
@@ -66,11 +81,15 @@ export const useTryOnStore = create<TryOnState>((set) => ({
       return { selection: { ...s.selection, [category]: same ? undefined : { product_code, shade_code } } };
     }),
   clear: (category) => set((s) => ({ selection: { ...s.selection, [category]: undefined } })),
-  clearAll: () => set({ selection: {}, hairstyle: null }),
+  clearAll: () => set({ selection: {}, hairstyle: null, hair3dStyle: null }),
   setCompare: (compare) => set({ compare }),
   setEngine: (engine) => set({ engine }),
   setHairLoad: (hairLoad) => set({ hairLoad }),
   setFaceShape: (faceShape) => set({ faceShape }),
   setHairAssets: (hairAssets) => set({ hairAssets }),
   setHairstyle: (hairstyle) => set({ hairstyle }),
+  setHair3D: (hair3d) => set({ hair3d }),
+  setHair3DStyle: (hair3dStyle) => set({ hair3dStyle }),
+  setHair3DColor: (hair3dColor) => set({ hair3dColor }),
+  setHair3DLoad: (hair3dLoad) => set({ hair3dLoad }),
 }));
