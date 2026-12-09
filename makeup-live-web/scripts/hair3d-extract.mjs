@@ -116,7 +116,8 @@ async function isolate(doc, keepName, matrix) {
   doc.createScene("hair").addChild(node);
   root.setDefaultScene(root.listScenes()[0]);
   for (const n of root.listNodes()) if (n !== node) n.dispose();
-  await doc.transform(prune());
+  // UV dipertahankan walau material tanpa tekstur: app memakai tekstur helaian buatan sendiri.
+  await doc.transform(prune({ keepAttributes: true }));
   return mesh;
 }
 

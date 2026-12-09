@@ -4,6 +4,7 @@
 // Modul ini dimuat dinamis supaya three.js tidak ikut bundle utama bila rambut 3D tidak dipakai.
 import {
   BoxGeometry,
+  CanvasTexture,
   Color,
   DirectionalLight,
   DoubleSide,
@@ -13,7 +14,9 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   PerspectiveCamera,
+  RepeatWrapping,
   Scene,
+  SRGBColorSpace,
   WebGLRenderer,
   type Material,
   type Object3D,
@@ -46,6 +49,64 @@ const MP_FAR = 10000;
 const BODY_MIN: [number, number, number] = [-35, -90, -45];
 const BODY_MAX: [number, number, number] = [35, -7, -2];
 
+/** Pseudo-acak deterministik (tekstur sama tiap kali dibuat). */
+function rng(seed: number): () => number {
+  let x = seed >>> 0;
+  return () => {
+    x = (x + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(x ^ (x >>> 15), 1 | x);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Tekstur helaian buatan untuk hair card tanpa tekstur bawaan. Helaian berjalan sepanjang V (sumbu
+ * panjang card pada koleksi ini), jadi garisnya tegak di ruang tekstur. RGB = terang-gelap helaian
+ * (dikalikan warna material), A = celah antar-helaian (alphaTest) supaya tepi card tidak seperti pita.
+ */
+function strandTexture(): CanvasTexture {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const rand = rng(7);
+  // Kolom dikelompokkan jadi helaian selebar 1–4 piksel, masing-masing punya terang & celah sendiri.
+  const colLum = new Float32Array(w);
+  const colAlpha = new Float32Array(w);
+  const colPhase = new Float32Array(w);
+  for (let x = 0; x < w; ) {
+    const width = 1 + Math.floor(rand() * 4);
+    const lum = 0.45 + 0.55 * rand() ** 0.7;
+    const gap = rand() < 0.16;
+    const phase = rand() * Math.PI * 2;
+    for (let k = 0; k < width && x < w; k++, x++) {
+      colLum[x] = lum * (k === 0 || k === width - 1 ? 0.85 : 1);
+      colAlpha[x] = gap ? 0.15 + 0.3 * rand() : 1;
+      colPhase[x] = phase;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const v = y / h;
+    for (let x = 0; x < w; x++) {
+      // Variasi pelan sepanjang helaian supaya tidak terlihat seperti garis lurus sempurna.
+      const wave = 0.9 + 0.1 * Math.sin(v * Math.PI * 4 + colPhase[x]!);
+      const l = Math.min(1, colLum[x]! * wave);
+      const i = (y * w + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(l * 255);
+      img.data[i + 3] = Math.round(colAlpha[x]! * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
 export class Hair3DLayer {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -54,15 +115,25 @@ export class Hair3DLayer {
   private readonly hairSlot = new Group();
   private readonly loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private readonly cache = new Map<string, Promise<Object3D>>();
+  private readonly strands = strandTexture();
   private readonly hairMat = new MeshPhysicalMaterial({
-    roughness: 0.5,
+    map: this.strands,
+    alphaTest: 0.5,
+    // Dengan MSAA, tepi celah helaian jadi halus (bukan bergerigi seperti alphaTest biasa).
+    alphaToCoverage: true,
+    roughness: 0.42,
     metalness: 0,
-    sheen: 0.7,
-    sheenRoughness: 0.35,
+    // Kilau memanjang sepanjang helaian (V), seperti pantulan rambut asli.
+    anisotropy: 0.85,
+    anisotropyRotation: Math.PI / 2,
+    sheen: 0.25,
+    sheenRoughness: 0.4,
     side: DoubleSide,
   });
-  private readonly hiddenMat = new MeshBasicMaterial({ colorWrite: false });
-  private readonly debugMat = new MeshBasicMaterial({ color: 0x33ff99, wireframe: true });
+  // Dua sisi: arah segitiga kepala dasar tidak dijamin, dan yang harus tercatat di depth adalah
+  // permukaan TERDEKAT ke kamera.
+  private readonly hiddenMat = new MeshBasicMaterial({ colorWrite: false, side: DoubleSide });
+  private readonly debugMat = new MeshBasicMaterial({ color: 0x33ff99, wireframe: true, side: DoubleSide });
   private readonly occluders: Mesh[] = [];
   private readonly hemi = new HemisphereLight(0xffffff, 0x3a3a3a, 1.1);
   private readonly key = new DirectionalLight(0xffffff, 1.6);
@@ -78,6 +149,7 @@ export class Hair3DLayer {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(1);
     this.renderer.setClearColor(0x000000, 0);
+    this.strands.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
 
     this.head.matrixAutoUpdate = false;
     this.head.add(this.hairSlot);
@@ -118,7 +190,11 @@ export class Hair3DLayer {
       this.head.add(occluder);
     }
     hair.traverse((o) => {
-      if (o instanceof Mesh) o.material = this.hairMat;
+      if (!(o instanceof Mesh)) return;
+      o.material = this.hairMat;
+      const g = o.geometry;
+      // Kilau anisotropik butuh tangent (arah U); dihitung sekali per model (geometri di-cache).
+      if (!g.getAttribute('tangent') && g.index && g.getAttribute('uv') && g.getAttribute('normal')) g.computeTangents();
     });
     const [x, y, z] = style.offset ?? [0, 0, 0];
     hair.position.set(x, y, z);
@@ -163,6 +239,11 @@ export class Hair3DLayer {
     this.drawn = true;
   }
 
+  /** Ada gaya yang terpasang (model sudah termuat). */
+  get hasStyle(): boolean {
+    return this.hair !== null;
+  }
+
   /** Apakah frame terakhir berisi rambut (untuk snapshot). */
   get visible(): boolean {
     return this.drawn;
@@ -179,6 +260,7 @@ export class Hair3DLayer {
     });
     const mats: Material[] = [this.hairMat, this.hiddenMat, this.debugMat];
     mats.forEach((m) => m.dispose());
+    this.strands.dispose();
     this.renderer.dispose();
   }
 
