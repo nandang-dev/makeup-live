@@ -24,7 +24,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const engineRef = useRef<MakeupEngine | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
-  const { lipstick, blush, eyeshadow, hair, showLandmarks, hairEvery, setHairLoad } = useSpikeStore();
+  const { lipstick, blush, eyeshadow, hair, showLandmarks, hairEvery, setHairLoad, setEngine } = useSpikeStore();
 
   useEffect(() => {
     let cancelled = false;
@@ -66,6 +66,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
         engine.onStats(onStats);
         engineRef.current = engine;
         await engine.start();
+        if (!cancelled) setEngine(engine);
       } catch (e) {
         if (!cancelled) setStatus({ kind: 'error', message: describeError(e) });
       }
@@ -73,10 +74,11 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
     return () => {
       cancelled = true;
       engineRef.current = null;
+      setEngine(null);
       engine?.dispose();
       setHairLoad({ state: 'idle' });
     };
-  }, [onStats, setHairLoad, attempt]);
+  }, [onStats, setHairLoad, setEngine, attempt]);
 
   useEffect(() => {
     const engine = engineRef.current;

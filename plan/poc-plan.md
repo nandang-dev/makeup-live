@@ -107,9 +107,12 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 2b — Bentuk wajah & hairstyle (D11)
 
-- [ ] Hitung rasio dari landmark (lebar dahi, tulang pipi, rahang; panjang wajah; sudut dagu) → klasifikasi oval / bulat / kotak / hati / panjang. Fungsi murni + unit test.
-- [ ] Stabilkan hasil (rata-rata beberapa detik, wajah menghadap depan) sebelum ditampilkan.
-- [ ] Kartu hasil: "Bentuk wajah Anda: Oval" + 3–4 rekomendasi gaya rambut beserta alasannya.
+> **Status 9 Des 2026 — klasifikasi + rekomendasi selesai, menunggu uji/kalibrasi di HP.** Ambang di `FACE_SHAPE_RULES` (`packages/engine/src/faceShape.ts`) masih tebakan awal; kartu hasil menampilkan metrik mentah untuk kalibrasi. Ditambah **rekomendasi gaya hijab** (pasar brand lokal banyak pengguna berhijab). Overlay 2D belum: butuh aset PNG gaya rambut.
+
+- [x] Hitung rasio dari landmark (lebar dahi, tulang pipi, rahang; panjang wajah; sudut dagu) → klasifikasi oval / bulat / kotak / hati / panjang. Fungsi murni + unit test.
+- [x] Stabilkan hasil (median 45 frame yang menghadap depan; frame menoleh diabaikan, kepala miring tetap dihitung).
+- [x] Kartu hasil: "Bentuk wajah Anda: Oval" + 4 rekomendasi gaya rambut dan 3 gaya hijab beserta alasannya, plus yang perlu dihindari.
+- [ ] Kalibrasi ambang dari ≥ 5 orang yang bentuk wajahnya sudah diketahui (catat metrik di kartu hasil).
 - [ ] Bila waktu cukup: overlay 2D (PNG transparan) gaya rambut terpilih, ditempel mengikuti posisi, skala, dan kemiringan kepala.
 
 **E2E:** 5 orang mencoba, bentuk wajah konsisten di beberapa kali percobaan; overlay (bila ada) tidak melayang saat kepala bergerak.

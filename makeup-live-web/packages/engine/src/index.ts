@@ -1,3 +1,10 @@
 export { MakeupEngine, type EngineOptions } from './engine';
 export type { Delegate, EffectCategory, EffectParams, EngineStats, Finish, LoadEvent } from './types';
 export { hexToRgb } from './color';
+export {
+  classifyFaceShape,
+  FACE_SHAPE_RULES,
+  type FaceMetrics,
+  type FaceShape,
+  type FaceShapeResult,
+} from './faceShape';

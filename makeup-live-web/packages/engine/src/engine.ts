@@ -1,6 +1,7 @@
 // MakeupEngine: kamera → pelacakan → render. Satu-satunya pintu masuk yang dipakai aplikasi.
 import { hexToLinear, type Rgb } from './color';
 import { Renderer, type FaceFx } from './gl/renderer';
+import { FaceShapeAnalyzer, type FaceShapeResult } from './faceShape';
 import { LightSampler } from './lightSampler';
 import { FaceTracker, FACE_POINT_COUNT } from './tracking/faceTracker';
 import { HairSegmenter, type HairMask } from './tracking/hairSegmenter';
@@ -15,6 +16,13 @@ export interface EngineOptions {
   idealWidth?: number;
   /** Progres pemuatan untuk layar loading (termasuk model rambut yang dimuat belakangan). */
   onLoad?: (e: LoadEvent) => void;
+}
+
+interface FaceShapeScan {
+  analyzer: FaceShapeAnalyzer;
+  onProgress: (progress: number) => void;
+  resolve: (r: FaceShapeResult) => void;
+  reject: (e: Error) => void;
 }
 
 interface ActiveEffect {
@@ -53,6 +61,7 @@ export class MakeupEngine {
   private statHairFrames = 0;
   private faceFound = false;
   private readyPending = false;
+  private scan: FaceShapeScan | null = null;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -109,6 +118,7 @@ export class MakeupEngine {
   }
 
   stop(): void {
+    this.cancelFaceShapeScan();
     this.running = false;
     cancelAnimationFrame(this.frameHandle);
     this.stream?.getTracks().forEach((t) => t.stop());
@@ -145,6 +155,24 @@ export class MakeupEngine {
 
   onStats(cb: ((s: EngineStats) => void) | null): void {
     this.statsCb = cb;
+  }
+
+  /**
+   * Ukur bentuk wajah dari beberapa detik frame yang menghadap depan (frame menoleh diabaikan).
+   * Pemindaian sebelumnya yang belum selesai dibatalkan.
+   */
+  scanFaceShape(onProgress: (progress: number) => void = () => {}, frames = 45): Promise<FaceShapeResult> {
+    this.cancelFaceShapeScan();
+    return new Promise((resolve, reject) => {
+      this.scan = { analyzer: new FaceShapeAnalyzer(frames), onProgress, resolve, reject };
+      onProgress(0);
+    });
+  }
+
+  cancelFaceShapeScan(): void {
+    const scan = this.scan;
+    this.scan = null;
+    scan?.reject(new Error('Pemindaian bentuk wajah dibatalkan'));
   }
 
   snapshot(): Promise<Blob> {
@@ -207,6 +235,7 @@ export class MakeupEngine {
     if (sample.found) this.smoother.filter(sample.points, ts / 1000);
     else this.smoother.reset();
     const points = sample.found ? sample.points : null;
+    if (points && this.scan) this.feedScan(this.scan, points);
 
     const hairFx = this.effects.get('hair');
     let newHairMask: HairMask | null = null;
@@ -246,6 +275,15 @@ export class MakeupEngine {
       this.onLoad({ stage: 'ready' });
     }
     this.emitStats(now);
+  }
+
+  private feedScan(scan: FaceShapeScan, points: Float32Array): void {
+    if (!scan.analyzer.push(points)) return;
+    scan.onProgress(scan.analyzer.progress);
+    const result = scan.analyzer.result();
+    if (!result) return;
+    this.scan = null;
+    scan.resolve(result);
   }
 
   private emitStats(now: number): void {

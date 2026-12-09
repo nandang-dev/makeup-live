@@ -1,4 +1,5 @@
 import type { Finish } from '@makeup-live/engine';
+import { FaceShapePanel } from './FaceShapePanel';
 import {
   BLUSH_SWATCHES,
   HAIR_SWATCHES,
@@ -100,6 +101,7 @@ export function SpikePanel() {
       <LayerControls layer="blush" label="Blush" colors={BLUSH_SWATCHES} />
       <LayerControls layer="eyeshadow" label="Eyeshadow" colors={SHADOW_SWATCHES} finishes={['matte', 'shimmer']} />
       <LayerControls layer="hair" label="Rambut" colors={HAIR_SWATCHES} />
+      <FaceShapePanel />
       <section className="panel__row panel__row--debug">
         <label className="toggle">
           <input type="checkbox" checked={showLandmarks} onChange={(e) => setShowLandmarks(e.target.checked)} />
