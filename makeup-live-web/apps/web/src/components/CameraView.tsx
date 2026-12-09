@@ -41,7 +41,11 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const { background, setBackground, setBackgroundLoad } = useTryOnStore();
   const { showLandmarks, hairEvery } = useDebugStore();
   const t = useT();
-  const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
+  const adjust = useTryOnStore((s) => s.adjust);
+  const effects = useMemo(
+    () => (catalog ? effectsFor(catalog, selection, adjust) : null),
+    [catalog, selection, adjust],
+  );
 
   useEffect(() => {
     let cancelled = false;

@@ -82,6 +82,7 @@ Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visu
 
 - Tiap tab kategori: kotak cari (menempel bersama tab) → kartu produk (foto/ilustrasi, harga, titik warna) → detail produk (deskripsi + pilihan warna).
 - Field opsional produk di katalog: `description` (null = ringkasan otomatis dari data) dan `image_url` (http(s) atau path situs; null = ilustrasi kemasan diwarnai shade).
+- Detail produk punya slider **Intensitas** (20–150%, pengali opacity shade, maks 1) dan **Area** (50–150%) per kategori: blush = ukuran pipi, eyeshadow = tinggi gradasi, lipstik = garis bibir ±8%, alis = ketebalan; Cat Rambut hanya intensitas. Engine: `EffectParams.area`.
 - Kategori `eyebrow` (Pensil Alis): area antara tepi atas & bawah alis dari landmark, pigmen hanya menggelapkan sehingga rambut alis asli tetap terlihat.
 
 ## Latar belakang

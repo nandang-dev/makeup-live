@@ -1,5 +1,14 @@
 import { useMemo } from 'react';
-import { findShade, formatPrice, productsFor, searchProducts } from '../catalog/select';
+import {
+  AREA_RANGE,
+  DEFAULT_ADJUST,
+  findShade,
+  formatPrice,
+  hasArea,
+  INTENSITY_RANGE,
+  productsFor,
+  searchProducts,
+} from '../catalog/select';
 import type { Catalog, CategoryCode, Product, Shade } from '../catalog/types';
 import { localeInfo, useLocale, useT, type Locale, type Translate } from '../i18n';
 import { categoryName, productDescription } from '../i18n/catalog';
@@ -181,6 +190,49 @@ function ProductGrid({ catalog, category }: { catalog: Catalog; category: Catego
   );
 }
 
+/** Slider intensitas & area untuk kategori ini; berlaku langsung di kamera. */
+function AdjustControls({ category }: { category: CategoryCode }) {
+  const adjust = useTryOnStore((s) => s.adjust[category]) ?? DEFAULT_ADJUST;
+  const { setAdjust, resetAdjust } = useTryOnStore();
+  const t = useT();
+  const pct = (v: number): string => t('adjust.percent', { pct: Math.round(v * 100) });
+  const changed = adjust.intensity !== DEFAULT_ADJUST.intensity || adjust.area !== DEFAULT_ADJUST.area;
+  const rows = [
+    {
+      key: 'intensity' as const,
+      label: t('adjust.intensity'),
+      range: INTENSITY_RANGE,
+      value: adjust.intensity,
+    },
+    ...(hasArea(category)
+      ? [{ key: 'area' as const, label: t(`adjust.area.${category as Exclude<CategoryCode, 'hair'>}`), range: AREA_RANGE, value: adjust.area }]
+      : []),
+  ];
+  return (
+    <div className="adjust">
+      {rows.map((r) => (
+        <label key={r.key} className="adjust__row">
+          <span className="adjust__label">{r.label}</span>
+          <input
+            type="range"
+            min={r.range.min}
+            max={r.range.max}
+            step={0.05}
+            value={r.value}
+            onChange={(e) => setAdjust(category, { [r.key]: Number(e.target.value) })}
+          />
+          <output className="adjust__value">{pct(r.value)}</output>
+        </label>
+      ))}
+      {changed && (
+        <button type="button" className="link adjust__reset" onClick={() => resetAdjust(category)}>
+          {t('adjust.reset')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ProductDetail({ catalog, product }: { catalog: Catalog; product: Product }) {
   const category = product.category_code;
   const sel = useTryOnStore((s) => s.selection[category]);
@@ -244,6 +296,7 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
             />
           ))}
         </div>
+        {current && <AdjustControls category={category} />}
       </div>
     </div>
   );

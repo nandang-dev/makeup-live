@@ -21,8 +21,14 @@ export interface Bounds {
 /**
  * Segitiga kipas (fan) dari titik berat kontur: [cx,cy, a.x,a.y, b.x,b.y, ...].
  * Kontur bibir berbentuk "bintang" terhadap titik beratnya, jadi kipas menutupi poligon dengan benar.
+ * `scale` memperbesar/memperkecil kontur dari titik beratnya (1 = apa adanya).
  */
-export function fanTriangles(points: Float32Array, ring: readonly number[], out?: Float32Array): Float32Array {
+export function fanTriangles(
+  points: Float32Array,
+  ring: readonly number[],
+  out?: Float32Array,
+  scale = 1,
+): Float32Array {
   const n = ring.length;
   const size = n * 6;
   const tri = out && out.length >= size ? out : new Float32Array(size);
@@ -40,10 +46,10 @@ export function fanTriangles(points: Float32Array, ring: readonly number[], out?
     const o = k * 6;
     tri[o] = cx;
     tri[o + 1] = cy;
-    tri[o + 2] = points[a * 2]!;
-    tri[o + 3] = points[a * 2 + 1]!;
-    tri[o + 4] = points[b * 2]!;
-    tri[o + 5] = points[b * 2 + 1]!;
+    tri[o + 2] = cx + (points[a * 2]! - cx) * scale;
+    tri[o + 3] = cy + (points[a * 2 + 1]! - cy) * scale;
+    tri[o + 4] = cx + (points[b * 2]! - cx) * scale;
+    tri[o + 5] = cy + (points[b * 2 + 1]! - cy) * scale;
   }
   return tri;
 }

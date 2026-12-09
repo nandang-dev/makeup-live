@@ -41,7 +41,9 @@ interface ActiveEffect {
 }
 
 function faceFx(fx: ActiveEffect | undefined): FaceFx | null {
-  return fx ? { color: fx.color, opacity: fx.params.opacity, finish: fx.params.finish } : null;
+  return fx
+    ? { color: fx.color, opacity: fx.params.opacity, finish: fx.params.finish, area: fx.params.area ?? 1 }
+    : null;
 }
 
 /** Sampling cahaya tiap N frame (CPU, murah tapi tidak perlu tiap frame). */

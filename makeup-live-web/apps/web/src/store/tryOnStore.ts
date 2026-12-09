@@ -3,7 +3,7 @@ import type { BackgroundCode } from '../data/backgrounds';
 import type { HairAsset } from '../data/hairAssets';
 import type { Hair3DManifest } from '../data/hair3dAssets';
 import { create } from 'zustand';
-import type { SelectionMap } from '../catalog/select';
+import { DEFAULT_ADJUST, type Adjust, type AdjustMap, type SelectionMap } from '../catalog/select';
 import type { Catalog, CategoryCode } from '../catalog/types';
 
 /** Tab panel: kategori katalog atau fitur bentuk wajah. */
@@ -23,6 +23,8 @@ interface TryOnState {
   /** Kata kunci pencarian produk di tab aktif (reset saat ganti tab). */
   productQuery: string;
   selection: SelectionMap;
+  /** Intensitas & area per kategori (tetap saat ganti shade/produk). */
+  adjust: AdjustMap;
   compare: boolean;
   /** Engine yang sedang berjalan (null sebelum kamera siap). */
   engine: MakeupEngine | null;
@@ -48,6 +50,8 @@ interface TryOnState {
   /** Pilih shade; memilih shade yang sudah aktif = lepas. */
   toggleShade: (category: CategoryCode, productCode: string, shadeCode: string) => void;
   clear: (category: CategoryCode) => void;
+  setAdjust: (category: CategoryCode, patch: Partial<Adjust>) => void;
+  resetAdjust: (category: CategoryCode) => void;
   clearAll: () => void;
   setCompare: (on: boolean) => void;
   setEngine: (engine: MakeupEngine | null) => void;
@@ -68,6 +72,7 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   productOpen: null,
   productQuery: '',
   selection: {},
+  adjust: {},
   compare: false,
   engine: null,
   hairLoad: { state: 'idle' },
@@ -80,7 +85,7 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   background: 'none',
   backgroundLoad: 'idle',
   setCatalog: (catalog) =>
-    set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, productOpen: null, productQuery: '' }),
+    set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, adjust: {}, productOpen: null, productQuery: '' }),
   setTab: (tab) => set({ tab, productOpen: null, productQuery: '' }),
   setProductOpen: (productOpen) => set({ productOpen }),
   setProductQuery: (productQuery) => set({ productQuery }),
@@ -91,6 +96,9 @@ export const useTryOnStore = create<TryOnState>((set) => ({
       return { selection: { ...s.selection, [category]: same ? undefined : { product_code, shade_code } } };
     }),
   clear: (category) => set((s) => ({ selection: { ...s.selection, [category]: undefined } })),
+  setAdjust: (category, patch) =>
+    set((s) => ({ adjust: { ...s.adjust, [category]: { ...DEFAULT_ADJUST, ...s.adjust[category], ...patch } } })),
+  resetAdjust: (category) => set((s) => ({ adjust: { ...s.adjust, [category]: undefined } })),
   clearAll: () => set({ selection: {}, hairstyle: null, hair3dStyle: null }),
   setCompare: (compare) => set({ compare }),
   setEngine: (engine) => set({ engine }),

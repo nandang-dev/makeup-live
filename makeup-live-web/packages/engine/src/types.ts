@@ -16,6 +16,12 @@ export interface EffectParams {
   /** 0..1, seberapa kuat warna menutupi aslinya. */
   opacity: number;
   finish: Finish;
+  /**
+   * Luas area yang diwarnai; 1 = bawaan, <1 lebih sempit/tipis, >1 lebih luas/tebal (disarankan 0,5..1,5).
+   * Arti per kategori: blush = ukuran pipi, eyeshadow = tinggi ke arah alis, lipstik = garis bibir
+   * (sedikit di dalam/luar kontur), alis = ketebalan. Rambut mengabaikannya.
+   */
+  area?: number;
 }
 
 export type Delegate = 'GPU' | 'CPU';

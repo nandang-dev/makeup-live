@@ -87,6 +87,13 @@ export const en: Messages = {
     other:
       '{finishes} {category} by {brand} in {n} shades. Try them live on camera, then check the real colors at the official store.',
   },
+  'adjust.intensity': 'Intensity',
+  'adjust.area.lipstick': 'Lip line',
+  'adjust.area.blush': 'Area',
+  'adjust.area.eyeshadow': 'Height',
+  'adjust.area.eyebrow': 'Thickness',
+  'adjust.percent': '{pct}%',
+  'adjust.reset': 'Reset',
   'finish.matte': 'Matte',
   'finish.satin': 'Satin',
   'finish.glossy': 'Glossy',

@@ -90,6 +90,13 @@ export const id = {
     other:
       '{category} {finishes} dari {brand} dengan {n} pilihan warna. Coba warnanya langsung di kamera, lalu cek warna aslinya di toko resmi.',
   },
+  'adjust.intensity': 'Intensitas',
+  'adjust.area.lipstick': 'Garis bibir',
+  'adjust.area.blush': 'Area',
+  'adjust.area.eyeshadow': 'Tinggi',
+  'adjust.area.eyebrow': 'Ketebalan',
+  'adjust.percent': '{pct}%',
+  'adjust.reset': 'Atur ulang',
   'finish.matte': 'Matte',
   'finish.satin': 'Satin',
   'finish.glossy': 'Glossy',

@@ -381,6 +381,8 @@ export interface FaceFx {
   color: Rgb;
   opacity: number;
   finish: Finish;
+  /** Luas area (1 = bawaan); lihat `EffectParams.area`. */
+  area: number;
 }
 
 export interface HairLayer {
@@ -638,7 +640,7 @@ export class Renderer {
     const blush = pts ? input.blush : null;
     const shadow = pts ? input.eyeshadow : null;
     const brow = pts ? (input.brow ?? null) : null;
-    if (pts && (lips || blush || shadow || brow)) this.drawFaceMask(pts, !!lips, !!shadow, !!brow);
+    if (pts && (lips || blush || shadow || brow)) this.drawFaceMask(pts, lips, shadow, brow);
 
     // Komposit ke canvas
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -715,7 +717,7 @@ export class Renderer {
 
     gl.uniform1f(u.uBlushOn!, blush ? 1 : 0);
     if (blush && pts) {
-      const [r, l] = cheekEllipses(pts);
+      const [r, l] = cheekEllipses(pts, blush.area);
       gl.uniform3f(u.uBlushColor!, ...blush.color);
       gl.uniform1f(u.uBlushOpacity!, blush.opacity);
       gl.uniform4f(u.uCheek0!, r.cx, r.cy, r.rx, r.ry);
@@ -826,15 +828,15 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  private fillRing(points: Float32Array, ring: readonly number[], value: number): void {
+  private fillRing(points: Float32Array, ring: readonly number[], value: number, scale = 1): void {
     const gl = this.gl;
-    this.triBuf = fanTriangles(points, ring, this.triBuf);
+    this.triBuf = fanTriangles(points, ring, this.triBuf, scale);
     gl.bufferData(gl.ARRAY_BUFFER, this.triBuf.subarray(0, ring.length * 6), gl.DYNAMIC_DRAW);
     gl.uniform4f(this.polyU.uColor!, value, value, value, 1);
     gl.drawArrays(gl.TRIANGLES, 0, ring.length * 3);
   }
 
-  private drawFaceMask(points: Float32Array, lips: boolean, shadow: boolean, brow: boolean): void {
+  private drawFaceMask(points: Float32Array, lips: FaceFx | null, shadow: FaceFx | null, brow: FaceFx | null): void {
     const gl = this.gl;
     const a = this.maskA!;
     const b = this.maskB!;
@@ -852,7 +854,8 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     if (lips) {
       gl.colorMask(true, false, false, false);
-      this.fillRing(points, LIP_OUTER, 1);
+      // Garis bibir: area 0,5..1,5 → kontur luar ±8% (overline/underline tipis, rongga mulut tetap).
+      this.fillRing(points, LIP_OUTER, 1, 1 + (lips.area - 1) * 0.16);
       this.fillRing(points, LIP_INNER, 0);
     }
     // Celah mata selalu digambar: dipakai blush dan eyeshadow agar bola mata tidak ikut berwarna.
@@ -862,7 +865,7 @@ export class Renderer {
 
     if (shadow) {
       gl.colorMask(false, true, false, false);
-      this.shadowBuf = eyeshadowMesh(points, this.shadowBuf);
+      this.shadowBuf = eyeshadowMesh(points, this.shadowBuf, shadow.area);
       gl.bindVertexArray(this.gradVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.gradPosVbo);
       gl.bufferData(gl.ARRAY_BUFFER, this.shadowBuf.pos, gl.DYNAMIC_DRAW);
@@ -873,7 +876,7 @@ export class Renderer {
     }
     if (brow) {
       gl.colorMask(false, false, false, true);
-      this.browBuf = browMesh(points, this.browBuf);
+      this.browBuf = browMesh(points, this.browBuf, brow.area);
       gl.bindVertexArray(this.gradVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.gradPosVbo);
       gl.bufferData(gl.ARRAY_BUFFER, this.browBuf.pos, gl.DYNAMIC_DRAW);
