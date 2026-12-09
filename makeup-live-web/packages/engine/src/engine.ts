@@ -62,6 +62,7 @@ export class MakeupEngine {
   private faceFound = false;
   private readyPending = false;
   private scan: FaceShapeScan | null = null;
+  private compare = false;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -142,6 +143,11 @@ export class MakeupEngine {
     }
     this.effects.set(category, { params, color: hexToLinear(params.hex) });
     if (category === 'hair') void this.ensureHair();
+  }
+
+  /** Mode bandingkan: tampilkan wajah asli tanpa efek (efek tetap tersimpan). */
+  setCompare(on: boolean): void {
+    this.compare = on;
   }
 
   setShowLandmarks(on: boolean): void {
@@ -255,16 +261,18 @@ export class MakeupEngine {
       this.light.update(video, anyFace ? points : null, !!lipFx, hairFx ? this.lastHairMask : null);
     }
 
+    const show = !this.compare;
     this.renderer.render(video, {
       points,
-      lips: faceFx(lipFx),
-      blush: faceFx(blushFx),
-      eyeshadow: faceFx(shadowFx),
+      lips: show ? faceFx(lipFx) : null,
+      blush: show ? faceFx(blushFx) : null,
+      eyeshadow: show ? faceFx(shadowFx) : null,
       lipRef: this.light.lipLum,
       skinRef: this.light.skinLum,
       time: now / 1000,
       hair: hairFx
-        ? { mask: newHairMask, color: hairFx.color, opacity: hairFx.params.opacity, refLum: this.light.hairLum }
+        ? // Saat bandingkan, mask tetap diunggah (opacity 0) supaya tidak tertinggal saat dilepas.
+          { mask: newHairMask, color: hairFx.color, opacity: show ? hairFx.params.opacity : 0, refLum: this.light.hairLum }
         : null,
       debugPoints: this.showLandmarks && points ? points : null,
     });
