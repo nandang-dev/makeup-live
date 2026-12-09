@@ -7,6 +7,9 @@
 //   4. komposit ke canvas, urutan tetap: rambut → blush → eyeshadow → bibir.
 //      Recolor mempertahankan rasio luminans asli supaya tidak terlihat seperti stiker.
 //      Blush dihitung analitik (elips Gaussian) di shader, tanpa pass mask.
+//   4a. (rambut 3D) "botak": piksel rambut diisi warna sekitarnya. Pass kecil menulis warna video
+//       non-rambut × bobot ke tekstur setengah resolusi, mipmap GPU merata-ratakannya bertingkat
+//       (push-pull), lalu komposit mengambil level terhalus yang sudah cukup terisi.
 //   5. overlay 2D (gaya rambut): quad bertekstur ditempel lewat affine, di atas semua efek
 //   6. (debug) titik landmark
 import type { Rgb } from '../color';
@@ -24,6 +27,19 @@ void main() {
   vUv = p * 0.5 + 0.5;
   if (uFlipY > 0.5) vUv.y = 1.0 - vUv.y;
   gl_Position = vec4(p, 0.0, 1.0);
+}`;
+
+// Sumber isian "botak": warna video × bobot non-rambut (alpha = bobot), dirata-rata oleh mipmap.
+const FILL_SRC_FS = `#version 300 es
+precision mediump float;
+uniform sampler2D uVideo;
+uniform sampler2D uHairMask;
+in vec2 vUv;
+out vec4 o;
+void main() {
+  // Ambang rendah: tepi rambut yang samar pun tidak boleh ikut jadi warna isian.
+  float w = 1.0 - smoothstep(0.06, 0.25, texture(uHairMask, vUv).r);
+  o = vec4(texture(uVideo, vUv).rgb * w, w);
 }`;
 
 const POLY_VS = `#version 300 es
@@ -77,6 +93,11 @@ uniform float uHairOn;
 uniform vec3 uHairColor;
 uniform float uHairOpacity;
 uniform float uHairRef;
+uniform float uBaldOn;
+uniform vec4 uKeep;      // elips wajah alis-dagu yang tidak dihapus: cx, cy, rx, ry (piksel video)
+uniform vec2 uKeepDir;   // sumbu x elips (arah kiri-kanan wajah)
+uniform sampler2D uFill;
+uniform float uFillLevels;
 
 uniform float uBlushOn;
 uniform vec3 uBlushColor;
@@ -143,6 +164,24 @@ void main() {
   vec3 fm = texture(uFaceMask, vUv).rgb;
   float eyeOpen = smoothstep(0.25, 0.75, fm.b);
 
+  if (uBaldOn > 0.5) {
+    float r = smoothstep(0.12, 0.45, texture(uHairMask, vUv).r);
+    // Alis, kumis, jenggot kadang ikut ditandai rambut: lindungi wajah bagian alis-dagu.
+    vec2 kv = px - uKeep.xy;
+    float ka = dot(kv, uKeepDir) / uKeep.z;
+    float kb = dot(kv, vec2(-uKeepDir.y, uKeepDir.x)) / uKeep.w;
+    r *= smoothstep(0.85, 1.05, sqrt(ka * ka + kb * kb));
+    if (r > 0.002) {
+      // Level terhalus yang sudah cukup berisi piksel non-rambut, dicampur halus dengan level berikutnya.
+      vec4 f = textureLod(uFill, vUv, 1.0);
+      for (float l = 2.0; l <= 11.0; l += 1.0) {
+        if (f.a > 0.5 || l > uFillLevels) break;
+        vec4 g = textureLod(uFill, vUv, l);
+        f = mix(g, f, smoothstep(0.1, 0.5, f.a));
+      }
+      c = mix(c, toLinear(f.rgb / max(f.a, 0.001)), r);
+    }
+  }
   if (uHairOn > 0.5) {
     float m = smoothstep(0.35, 0.85, texture(uHairMask, vUv).r);
     c = mix(c, recolor(c, uHairColor, uHairRef, 0.9, 4.0), m * uHairOpacity);
@@ -195,6 +234,27 @@ void main() {
   o = vec4(clamp(rgb * uShade, 0.0, 1.0), t.a);
 }`;
 
+/**
+ * Elips wajah yang dilindungi saat "botak": dari sedikit di atas alis (landmark 9) sampai dagu (152),
+ * selebar ±90% wajah (234–454) supaya cambang di tepi tetap terhapus.
+ */
+function keepEllipse(p: Float32Array): { cx: number; cy: number; rx: number; ry: number; dx: number; dy: number } {
+  const x = (i: number) => p[i * 2]!;
+  const y = (i: number) => p[i * 2 + 1]!;
+  const ex = x(454) - x(234);
+  const ey = y(454) - y(234);
+  const fw = Math.hypot(ex, ey) || 1;
+  const h = Math.hypot(x(152) - x(9), y(152) - y(9));
+  return {
+    cx: (x(9) + x(152)) / 2,
+    cy: (y(9) + y(152)) / 2,
+    rx: fw * 0.45,
+    ry: h * 0.55,
+    dx: ex / fw,
+    dy: ey / fw,
+  };
+}
+
 const FINISH_CODE: Record<Finish, number> = { matte: 0, satin: 1, glossy: 2, shimmer: 3 };
 
 /** Satu efek wajah yang aktif (warna sudah linear). */
@@ -229,6 +289,10 @@ export interface FrameInput {
   blush: FaceFx | null;
   eyeshadow: FaceFx | null;
   hair: HairLayer | null;
+  /** Mask rambut baru untuk diunggah (selain lewat `hair`); null = pakai mask terakhir. */
+  hairMask?: HairMask | null;
+  /** Hapus rambut asli (isi dengan warna sekitar) — untuk rambut 3D. Butuh `points`. */
+  bald?: boolean;
   overlay: OverlayLayer | null;
   /** Luminans rata-rata bibir dan kulit pipi (linear), acuan recolor. */
   lipRef: number;
@@ -259,6 +323,10 @@ export class Renderer {
   private readonly polyU: Uniforms;
   private readonly blurU: Uniforms;
   private readonly compU: Uniforms;
+  private readonly fillProg: WebGLProgram;
+  private readonly fillU: Uniforms;
+  private fill: RenderTarget | null = null;
+  private fillLevels = 0;
   /** Poligon warna rata: hanya posisi (intensitas = atribut konstan 1). */
   private readonly vao: WebGLVertexArrayObject;
   private readonly vbo: WebGLBuffer;
@@ -287,13 +355,15 @@ export class Renderer {
     this.polyProg = compileProgram(gl, POLY_VS, FILL_FS);
     this.blurProg = compileProgram(gl, FULLSCREEN_VS, BLUR_FS);
     this.compProg = compileProgram(gl, FULLSCREEN_VS, COMPOSITE_FS);
+    this.fillProg = compileProgram(gl, FULLSCREEN_VS, FILL_SRC_FS);
+    this.fillU = uniforms(gl, this.fillProg, ['uFlipY', 'uVideo', 'uHairMask']);
     this.overlayProg = compileProgram(gl, OVERLAY_VS, OVERLAY_FS);
     this.overlayU = uniforms(gl, this.overlayProg, ['uSize', 'uTex', 'uTintOn', 'uTint', 'uShade']);
     this.polyU = uniforms(gl, this.polyProg, ['uSize', 'uYSign', 'uPointSize', 'uColor']);
     this.blurU = uniforms(gl, this.blurProg, ['uFlipY', 'uTex', 'uStep']);
     this.compU = uniforms(gl, this.compProg, [
       'uFlipY', 'uVideo', 'uFaceMask', 'uHairMask', 'uSize', 'uTime', 'uSkinRef',
-      'uHairOn', 'uHairColor', 'uHairOpacity', 'uHairRef',
+      'uHairOn', 'uHairColor', 'uHairOpacity', 'uHairRef', 'uBaldOn', 'uKeep', 'uKeepDir', 'uFill', 'uFillLevels',
       'uBlushOn', 'uBlushColor', 'uBlushOpacity', 'uCheek0', 'uCheek1', 'uCheekDir',
       'uShadowOn', 'uShadowColor', 'uShadowOpacity', 'uShadowFinish',
       'uLipOn', 'uLipColor', 'uLipOpacity', 'uLipRef', 'uLipFinish',
@@ -374,6 +444,11 @@ export class Renderer {
     const mh = Math.max(1, Math.round(height / 2));
     this.maskA = createTarget(gl, mw, mh);
     this.maskB = createTarget(gl, mw, mh);
+    if (this.fill) deleteTarget(gl, this.fill);
+    this.fill = createTarget(gl, mw, mh);
+    gl.bindTexture(gl.TEXTURE_2D, this.fill.tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.fillLevels = Math.floor(Math.log2(Math.max(mw, mh)));
     this.clearMask(); // tanpa wajah, mask harus kosong (bukan sisa frame lama)
   }
 
@@ -386,7 +461,10 @@ export class Renderer {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
 
-    if (input.hair?.mask) this.uploadHairMask(input.hair.mask);
+    const newMask = input.hairMask ?? input.hair?.mask;
+    if (newMask) this.uploadHairMask(newMask);
+    const bald = !!input.bald && !!input.points && this.hasHairMask && !!this.fill;
+    if (bald) this.drawFill();
 
     const pts = input.points;
     const lips = pts ? input.lips : null;
@@ -415,7 +493,18 @@ export class Renderer {
     gl.uniform1f(u.uSkinRef!, input.skinRef);
 
     const hair = input.hair;
-    gl.uniform1f(u.uHairOn!, hair && this.hasHairMask ? 1 : 0);
+    gl.uniform1f(u.uBaldOn!, bald ? 1 : 0);
+    if (bald) {
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, this.fill!.tex);
+      gl.uniform1i(u.uFill!, 4);
+      gl.uniform1f(u.uFillLevels!, this.fillLevels);
+      const k = keepEllipse(input.points!);
+      gl.uniform4f(u.uKeep!, k.cx, k.cy, k.rx, k.ry);
+      gl.uniform2f(u.uKeepDir!, k.dx, k.dy);
+    }
+    // Rambut yang sudah dihapus tidak perlu diwarnai.
+    gl.uniform1f(u.uHairOn!, hair && this.hasHairMask && !bald ? 1 : 0);
     if (hair) {
       gl.uniform3f(u.uHairColor!, ...hair.color);
       gl.uniform1f(u.uHairOpacity!, hair.opacity);
@@ -463,6 +552,8 @@ export class Renderer {
     const gl = this.gl;
     if (this.maskA) deleteTarget(gl, this.maskA);
     if (this.maskB) deleteTarget(gl, this.maskB);
+    if (this.fill) deleteTarget(gl, this.fill);
+    gl.deleteProgram(this.fillProg);
     gl.deleteTexture(this.videoTex);
     gl.deleteTexture(this.hairTex);
     gl.deleteTexture(this.overlayTex);
@@ -478,6 +569,29 @@ export class Renderer {
     gl.deleteProgram(this.polyProg);
     gl.deleteProgram(this.blurProg);
     gl.deleteProgram(this.compProg);
+  }
+
+  /** Tulis sumber isian "botak" lalu buat mipmap-nya (rata-rata bertingkat). */
+  private drawFill(): void {
+    const gl = this.gl;
+    const t = this.fill!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+    gl.viewport(0, 0, t.width, t.height);
+    gl.useProgram(this.fillProg);
+    gl.bindVertexArray(this.emptyVao);
+    // Tanpa flip: texel isian (s, t) = video (s, t), sama dengan koordinat sampel di komposit.
+    gl.uniform1f(this.fillU.uFlipY!, 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.videoTex);
+    gl.uniform1i(this.fillU.uVideo!, 0);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.hairTex);
+    gl.uniform1i(this.fillU.uHairMask!, 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.generateMipmap(gl.TEXTURE_2D);
   }
 
   private uploadHairMask(mask: HairMask): void {

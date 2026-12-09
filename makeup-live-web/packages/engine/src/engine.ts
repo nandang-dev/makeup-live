@@ -192,6 +192,8 @@ export class MakeupEngine {
       await this.hair3d?.setStyle(null);
       return;
     }
+    // Rambut asli dihapus ("botak") memakai segmentasi rambut; modelnya dimuat paralel.
+    void this.ensureHair();
     const layer = await this.ensureHair3D();
     // Bisa saja sudah dilepas selagi three.js diunduh.
     await layer.setStyle(this.hair3dActive ? style : null);
@@ -327,7 +329,7 @@ export class MakeupEngine {
 
     const hairFx = this.effects.get('hair');
     let newHairMask: HairMask | null = null;
-    if (hairFx && this.hair && this.frameNo % this.hairEvery === 0) {
+    if ((hairFx || this.hair3dActive) && this.hair && this.frameNo % this.hairEvery === 0) {
       const h0 = performance.now();
       newHairMask = this.hair.segment(video, ts);
       this.statHairMs += performance.now() - h0;
@@ -344,6 +346,8 @@ export class MakeupEngine {
     }
 
     const show = !this.compare;
+    // Botak hanya saat rambut 3D benar-benar tampil (wajah terlacak & tidak sedang bandingkan).
+    const bald = show && !!pose && !!this.hair3d?.hasStyle;
     this.renderer.render(video, {
       points,
       lips: show ? faceFx(lipFx) : null,
@@ -356,6 +360,8 @@ export class MakeupEngine {
         ? // Saat bandingkan, mask tetap diunggah (opacity 0) supaya tidak tertinggal saat dilepas.
           { mask: newHairMask, color: hairFx.color, opacity: show ? hairFx.params.opacity : 0, refLum: this.light.hairLum }
         : null,
+      hairMask: newHairMask,
+      bald,
       overlay: show && points ? this.overlayLayer(points) : null,
       debugPoints: this.showLandmarks && points ? points : null,
     });
