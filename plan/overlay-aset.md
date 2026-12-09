@@ -1,60 +1,65 @@
-# Makeup Live — Spesifikasi aset overlay (hijab & gaya rambut)
+# Makeup Live — Aset overlay gaya rambut (dari foto/dataset Kaggle)
 
-> **Status:** 9 Des 2026. Mesin overlay 2D sudah jadi (`packages/engine/src/overlay.ts`). Aset yang terpasang sekarang **placeholder** buatan sendiri (`apps/web/public/overlays/hijab-*.svg`), cukup untuk menguji mekanisme, belum untuk demo final.
+> **Status:** 9 Des 2026. Fitur hijab **dicabut** (dinilai salah arah). Diganti **coba gaya rambut**: overlay 2D real-time (cara 1) dengan aset yang diekstrak otomatis dari foto, misalnya dataset Kaggle. Mesin: `packages/engine/src/overlay.ts` (penempatan) + `packages/engine/src/hairExtract.ts` (ekstraksi). Belum ada aset terpasang; daftar kosong sampai `public/overlays/hair/manifest.json` diisi.
 >
-> Keputusan: overlay 2D real-time di browser (cara 1). Opsi AI generatif via NVIDIA (Qwen-Image-Edit) ditunda: butuh proxy backend, foto wajah keluar dari perangkat (perlu persetujuan, UU PDP), dan tidak real-time.
+> Opsi AI generatif via NVIDIA (Qwen-Image-Edit) tetap ditunda: butuh proxy backend, foto wajah keluar dari perangkat (perlu persetujuan, UU PDP), dan tidak real-time.
 
-## Cara kerja singkat
+## Alur
 
-Setiap aset punya **4 titik jangkar** di gambarnya: dahi, dagu, tepi wajah kanan, dan tepi wajah kiri. Tiap frame, engine mencocokkan keempat titik itu ke landmark wajah (10, 152, 234, 454) dengan transformasi affine, lalu menggambar aset di atas video. Hasilnya overlay ikut bergeser, membesar, miring, dan menyempit saat kepala menoleh.
+```
+foto model (Kaggle) ──► alat ?tool=hair (browser)
+                         ├─ Face Landmarker → 4 titik jangkar (dahi 10, dagu 152, tepi 234/454)
+                         ├─ Hair Segmenter  → alpha rambut (smoothstep 0,35–0,65)
+                         ├─ wajah bawah (alis→dagu) dikosongkan
+                         └─ potong + margin → PNG transparan + entri manifest
+                                   │
+                                   ▼
+            apps/web/public/overlays/hair/<kode>.png + manifest.json
+                                   │
+                                   ▼
+   tab Bentuk Wajah → "Coba gaya rambut" (★ Cocok sesuai bentuk wajah) / tombol "Coba" di kartu rekomendasi
+```
 
-Aset **grayscale** diwarnai di GPU: **abu 50% (#808080) = warna yang dipilih persis**, lebih terang = sorotan, lebih gelap = lipatan/bayangan. Satu aset = semua warna.
+Tiap frame, engine mencocokkan 4 titik jangkar aset ke landmark wajah pengguna (affine least-squares), jadi rambut ikut bergeser, berskala, miring, dan menyempit saat menoleh. Warna asli foto dipakai (tanpa tint).
 
-## Spesifikasi file
+## Membuat aset
 
-| Hal | Ketentuan |
-|---|---|
-| Format | PNG 32-bit (transparan) atau SVG |
-| Kanvas | **1000 × 1300 px**, potret |
-| Sudut pandang | Tampak depan lurus, kepala tegak, simetris |
-| Warna | **Grayscale**. Warna dasar kain = #808080; sorotan sampai ±#B0B0B0, bayangan sampai ±#404040 |
-| Lubang wajah | Transparan penuh. Tepi lubang sedikit lembut (feather 2–4 px) |
-| Latar di luar hijab/rambut | Transparan penuh |
-| Bahu | Sampai tepi bawah kanvas (y = 1300) supaya tidak "terpotong" di tengah layar |
+1. Unduh dataset (lihat bagian lisensi), pilih foto: **wajah lurus ke kamera**, rambut terlihat utuh, latar tidak serupa warna rambut, satu orang.
+2. Buka `https://<host>/?tool=hair` (alat internal, `noindex`, foto tidak keluar dari browser).
+3. Isi **Sumber & lisensi** (mis. `Kaggle: <pemilik>/<dataset> — CC0`). Wajib; ikut tersimpan per aset.
+4. Pilih foto (boleh banyak). Foto ditolak otomatis bila wajah menoleh, terlalu kecil, atau rambut tidak terdeteksi. Pratinjau menampilkan 4 titik jangkar (titik biru) untuk dicek.
+5. Per aset isi **kode** (huruf kecil/angka/`-`), **nama**, dan **tag** gaya. Tag menghubungkan aset ke rekomendasi bentuk wajah: `long-layers`, `bob`, `curtain-bangs`, `pixie`, `side-bangs`, `lob`, `waves`, `shag`, `bangs`.
+6. Unduh → taruh semua PNG + `manifest.json` di `makeup-live-web/apps/web/public/overlays/hair/`. Manifest hasil unduhan sudah menggabungkan gaya lama.
+7. `npm test`: tes memeriksa manifest valid penuh, berkas ada, sumber terisi, tag dikenal.
 
-### Titik jangkar (wajib sama untuk semua aset)
+Format manifest:
 
-| Jangkar | Posisi di kanvas | Di wajah |
-|---|---|---|
-| Dahi | (500, 330) | titik tengah dahi atas, sedikit di bawah garis rambut |
-| Dagu | (500, 800) | ujung dagu |
-| Tepi kanan | (300, 560) | tepi wajah sejajar tulang pipi (dekat telinga), sisi kiri gambar |
-| Tepi kiri | (700, 560) | sama, sisi kanan gambar |
+```json
+{
+  "styles": [
+    {
+      "code": "bob-1",
+      "name": "Bob sebahu",
+      "tags": ["bob"],
+      "src": "/overlays/hair/bob-1.png",
+      "anchors": { "forehead": [212, 96], "chin": [214, 402], "right": [110, 250], "left": [318, 252] },
+      "source": "Kaggle: <pemilik>/<dataset> — CC0"
+    }
+  ]
+}
+```
 
-Lubang wajah placeholder: elips kira-kira x 328–672, y 345–812 (menutup telinga dan garis rambut, membuka wajah). Pakai sebagai acuan; bentuk boleh disesuaikan gaya.
+Titik jangkar dalam piksel PNG (gambar dirender pada ukuran aslinya).
 
-Cara praktis bagi desainer: pakai foto wajah tampak depan sebagai layer referensi, skalakan sampai keempat titik di atas tepat di dahi/dagu/tepi wajah, lalu gambar hijab di atasnya; hapus layer referensi sebelum ekspor.
+## Lisensi dataset (wajib dicek sebelum dipakai di demo publik)
 
-## Daftar aset yang dibutuhkan
-
-| Kode | Nama | Dipakai untuk rekomendasi |
-|---|---|---|
-| `pashmina` | Pashmina (loose/menjuntai) | oval, bulat, kotak, hati |
-| `segi-empat` | Segi empat | oval, bulat (lilitan V) |
-| `turban` | Turban | oval |
-| `pashmina-volume` | Pashmina bervolume atas | bulat |
-| `bergo` | Bergo/instan | umum |
-
-Gaya rambut (menyusul, setelah hijab): `bob`, `long-layers`, `curtain-bangs`, `pixie`. Catatan: overlay rambut kurang meyakinkan bila rambut asli lebih panjang dari gaya yang dicoba (rambut asli tetap terlihat).
-
-## Memasang aset baru
-
-1. Simpan di `makeup-live-web/apps/web/public/overlays/hijab-<kode>.png` (atau `.svg`).
-2. Tambah atau ubah entri di `apps/web/src/data/overlays.ts` (`HIJAB_STYLES`): `src`, `anchors` (biarkan standar bila mengikuti spesifikasi), `placeholder: false`.
-3. Bila gaya ini muncul di rekomendasi, isi `overlay: '<kode>'` pada tip terkait di `apps/web/src/data/hairstyles.ts`.
+- Banyak dataset wajah/rambut di Kaggle turunan **CelebA / FFHQ / scraping web** → umumnya **non-komersial** atau foto orang nyata tanpa izin model. Untuk demo publik ke klien, pilih dataset berlisensi **CC0 / CC BY** atau foto stok berlisensi komersial.
+- Wajah orang di foto **tidak ikut** ke aset (wajah bawah dikosongkan), tapi dahi/telinga bisa ikut. Tetap perlakukan sebagai data pribadi.
+- Kolom `source` di manifest = jejak audit; jangan dikosongkan.
 
 ## Keterbatasan teknik 2D
 
-- Seluruh gambar ikut miring bersama kepala, termasuk bagian bahu.
-- Menoleh jauh (> ±30°) terlihat seperti stiker karena tidak ada sisi samping hijab.
-- Rambut yang keluar dari batas hijab (poni panjang, rambut tebal di pelipis) tetap terlihat.
+- **Rambut asli pengguna tetap terlihat** di luar aset (mis. mencoba bob saat berambut panjang). Mitigasi demo: pengguna mengikat rambut / pilih gaya lebih panjang. Solusi sebenarnya (menghapus rambut asli) butuh inpainting, di luar POC.
+- Menoleh jauh (> ±30°) terlihat seperti stiker; aset hanya tampak depan.
+- Kualitas tepi bergantung pada segmentasi; latar yang mirip warna rambut ikut terpotong.
+- Bentuk kepala model dan pengguna berbeda → bagian atas bisa sedikit melayang/menekan; affine 4 titik menyebar galat secara rata.

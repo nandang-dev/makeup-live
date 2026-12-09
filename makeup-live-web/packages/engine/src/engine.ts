@@ -149,7 +149,7 @@ export class MakeupEngine {
   }
 
   /**
-   * Pasang overlay 2D (hijab/gaya rambut) yang mengikuti wajah; null = lepas.
+   * Pasang overlay 2D (gaya rambut) yang mengikuti wajah; null = lepas.
    * Gambar hanya diunggah ulang ke GPU bila objeknya berganti (ganti warna saja murah).
    */
   setOverlay(params: OverlayParams | null): void {

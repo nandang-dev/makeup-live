@@ -9,3 +9,4 @@ export {
   type FaceShapeResult,
 } from './faceShape';
 export { type OverlayAnchors, type OverlayParams } from './overlay';
+export { HairAssetExtractor, type HairAssetResult } from './hairExtract';

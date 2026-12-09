@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { catalogNameFrom, DEFAULT_CATALOG, loadCatalog } from './catalog/load';
 import type { Catalog } from './catalog/types';
 import { CatalogError } from './catalog/validate';
+import { loadHairAssets } from './data/hairAssets';
 import { CameraActions } from './components/CameraActions';
 import { CameraView } from './components/CameraView';
 import { DebugPanel } from './components/DebugPanel';
@@ -65,6 +66,7 @@ function Intro({ catalog, onStart }: { catalog: Catalog; onStart: () => void }) 
 export function App() {
   const catalog = useTryOnStore((s) => s.catalog);
   const setCatalog = useTryOnStore((s) => s.setCatalog);
+  const setHairAssets = useTryOnStore((s) => s.setHairAssets);
   const debug = useDebugStore((s) => s.enabled);
   const [boot, setBoot] = useState<Boot>({ kind: 'loading' });
   const [started, setStarted] = useState(false);
@@ -95,6 +97,17 @@ export function App() {
       cancelled = true;
     };
   }, [setCatalog]);
+
+  // Daftar gaya rambut dimuat terpisah: tidak memblokir aplikasi; gagal = daftar kosong.
+  useEffect(() => {
+    let cancelled = false;
+    loadHairAssets()
+      .then((a) => !cancelled && setHairAssets(a))
+      .catch((e: unknown) => console.warn('[makeup-live] manifest gaya rambut gagal dimuat', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [setHairAssets]);
 
   if (boot.kind === 'loading' || (boot.kind === 'ready' && !catalog)) {
     return (

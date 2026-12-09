@@ -107,14 +107,15 @@ Tujuan: membuktikan bagian paling berisiko sebelum membangun UI.
 
 ## Fase 2b — Bentuk wajah & hairstyle (D11)
 
-> **Status 9 Des 2026 — klasifikasi + rekomendasi selesai, menunggu uji/kalibrasi di HP.** Ambang di `FACE_SHAPE_RULES` (`packages/engine/src/faceShape.ts`) masih tebakan awal; kartu hasil menampilkan metrik mentah untuk kalibrasi. Ditambah **rekomendasi gaya hijab** (pasar brand lokal banyak pengguna berhijab). Overlay 2D belum: butuh aset PNG gaya rambut.
+> **Status 9 Des 2026 — klasifikasi + rekomendasi selesai, menunggu uji/kalibrasi di HP.** Ambang di `FACE_SHAPE_RULES` (`packages/engine/src/faceShape.ts`) masih tebakan awal; kartu hasil menampilkan metrik mentah untuk kalibrasi. Rekomendasi gaya hijab sempat ditambahkan lalu **dicabut** (9 Des 2026, dinilai salah arah); fokus ke gaya rambut.
 
 - [x] Hitung rasio dari landmark (lebar dahi, tulang pipi, rahang; panjang wajah; sudut dagu) → klasifikasi oval / bulat / kotak / hati / panjang. Fungsi murni + unit test.
 - [x] Stabilkan hasil (median 45 frame yang menghadap depan; frame menoleh diabaikan, kepala miring tetap dihitung).
-- [x] Kartu hasil: "Bentuk wajah Anda: Oval" + 4 rekomendasi gaya rambut dan 3 gaya hijab beserta alasannya, plus yang perlu dihindari.
+- [x] Kartu hasil: "Bentuk wajah Anda: Oval" + 4 rekomendasi gaya rambut beserta alasannya, plus yang perlu dihindari.
 - [ ] Kalibrasi ambang dari ≥ 5 orang yang bentuk wajahnya sudah diketahui (catat metrik di kartu hasil).
-- [x] Overlay 2D: mesin overlay (affine 4 titik jangkar, aset grayscale diwarnai GPU) + **coba hijab** (pashmina, segi empat × 8 warna) di tab Bentuk Wajah; tombol "Coba" di kartu rekomendasi, penanda ★ Cocok. Aset masih placeholder; spesifikasi aset di [`overlay-aset.md`](overlay-aset.md). (9 Des 2026)
-- [ ] Aset hijab final (desainer) + overlay gaya rambut.
+- [x] Overlay 2D: mesin overlay (affine 4 titik jangkar). (9 Des 2026)
+- [x] **Coba gaya rambut**: daftar dari `public/overlays/hair/manifest.json`, penanda ★ Cocok, tombol "Coba" di kartu rekomendasi bila ada aset dengan tag sama. Alat ekstraksi `?tool=hair` (foto → PNG rambut transparan + jangkar, di browser). Panduan di [`overlay-aset.md`](overlay-aset.md). (9 Des 2026)
+- [ ] Aset dari dataset Kaggle berlisensi aman (CC0/CC BY), minimal 1 per tag rekomendasi.
 
 **E2E:** 5 orang mencoba, bentuk wajah konsisten di beberapa kali percobaan; overlay (bila ada) tidak melayang saat kepala bergerak.
 

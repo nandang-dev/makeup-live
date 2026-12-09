@@ -3,8 +3,8 @@
 
 const cache = new Map<string, Promise<HTMLCanvasElement>>();
 
-/** Lebar raster; tinggi mengikuti rasio aset. Cukup tajam untuk wajah selebar layar HP. */
-const RASTER_WIDTH = 1000;
+/** Ukuran cadangan bila gambar tidak punya ukuran intrinsik (SVG tanpa width/height). */
+const FALLBACK_SIZE = 1000;
 
 export function loadOverlayImage(src: string): Promise<HTMLCanvasElement> {
   let p = cache.get(src);
@@ -14,11 +14,10 @@ export function loadOverlayImage(src: string): Promise<HTMLCanvasElement> {
       img.decoding = 'async';
       img.src = src;
       await img.decode();
-      const w = img.naturalWidth || RASTER_WIDTH;
-      const h = img.naturalHeight || RASTER_WIDTH;
+      // Ukuran asli dipertahankan: titik jangkar di manifest dinyatakan dalam piksel gambar ini.
       const canvas = document.createElement('canvas');
-      canvas.width = RASTER_WIDTH;
-      canvas.height = Math.round((RASTER_WIDTH * h) / w);
+      canvas.width = img.naturalWidth || FALLBACK_SIZE;
+      canvas.height = img.naturalHeight || FALLBACK_SIZE;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas 2D tidak tersedia');
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);

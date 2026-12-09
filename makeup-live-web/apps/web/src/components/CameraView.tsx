@@ -1,7 +1,6 @@
 import { MakeupEngine, type EffectCategory, type EngineStats, type LoadEvent } from '@makeup-live/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { effectsFor } from '../catalog/select';
-import { HIJAB_STYLES } from '../data/overlays';
 import { loadOverlayImage } from '../util/overlayImage';
 import { useDebugStore } from '../store/debugStore';
 import { useTryOnStore } from '../store/tryOnStore';
@@ -34,7 +33,7 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
   const engineRef = useRef<MakeupEngine | null>(null);
   const [status, setStatus] = useState<Status>({ kind: 'loading', stage: 'download', progress: 0 });
   const [attempt, setAttempt] = useState(0);
-  const { catalog, selection, compare, hijab, setHairLoad, setEngine, setHijab } = useTryOnStore();
+  const { catalog, selection, compare, hairAssets, hairstyle, setHairLoad, setEngine, setHairstyle } = useTryOnStore();
   const { showLandmarks, hairEvery } = useDebugStore();
   const effects = useMemo(() => (catalog ? effectsFor(catalog, selection) : null), [catalog, selection]);
 
@@ -101,29 +100,29 @@ export function CameraView({ onStats }: { onStats: (s: EngineStats) => void }) {
     engine.setHairEvery(hairEvery);
   }, [status, effects, compare, showLandmarks, hairEvery]);
 
-  // Hijab: muat aset (sekali per gaya, di-cache) lalu pasang; ganti warna saja tidak memuat ulang.
+  // Gaya rambut: muat aset (sekali per gaya, di-cache) lalu pasang sebagai overlay berwarna asli.
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const style = hijab ? HIJAB_STYLES.find((s) => s.code === hijab.style) : undefined;
-    if (!hijab || !style) {
+    const asset = hairstyle ? hairAssets.find((a) => a.code === hairstyle) : undefined;
+    if (!asset) {
       engine.setOverlay(null);
       return;
     }
     let stale = false;
-    loadOverlayImage(style.src).then(
+    loadOverlayImage(asset.src).then(
       (image) => {
-        if (!stale) engine.setOverlay({ image, anchors: style.anchors, tint: hijab.color });
+        if (!stale) engine.setOverlay({ image, anchors: asset.anchors, tint: null });
       },
       (e: unknown) => {
-        console.error('[makeup-live] aset hijab gagal dimuat', e);
-        if (!stale) setHijab(null);
+        console.error('[makeup-live] aset gaya rambut gagal dimuat', e);
+        if (!stale) setHairstyle(null);
       },
     );
     return () => {
       stale = true;
     };
-  }, [status, hijab, setHijab]);
+  }, [status, hairAssets, hairstyle, setHairstyle]);
 
   return (
     <div className="camera">

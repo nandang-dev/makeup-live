@@ -16,12 +16,13 @@ export class FaceTracker {
 
   private constructor(private readonly lm: FaceLandmarker, readonly delegate: Delegate) {}
 
-  static async create(assets: VisionAssets): Promise<FaceTracker> {
+  /** `mode` IMAGE untuk foto diam (alat ekstraksi aset); VIDEO untuk kamera. */
+  static async create(assets: VisionAssets, mode: 'VIDEO' | 'IMAGE' = 'VIDEO'): Promise<FaceTracker> {
     const { FaceLandmarker } = await import('@mediapipe/tasks-vision');
     const { task, delegate } = await withDelegate((d) =>
       FaceLandmarker.createFromOptions(assets.fileset, {
         baseOptions: { modelAssetBuffer: assets.faceModel, delegate: d },
-        runningMode: 'VIDEO',
+        runningMode: mode,
         numFaces: 1,
         minFaceDetectionConfidence: 0.5,
         minFacePresenceConfidence: 0.5,
@@ -33,11 +34,16 @@ export class FaceTracker {
 
   /** `tMs` harus naik monoton (aturan mode VIDEO MediaPipe). Array `points` dipakai ulang antar panggilan. */
   detect(video: HTMLVideoElement, tMs: number): FaceSample {
-    const r = this.lm.detectForVideo(video, tMs);
-    const face = r.faceLandmarks[0];
+    return this.toSample(this.lm.detectForVideo(video, tMs).faceLandmarks[0], video.videoWidth, video.videoHeight);
+  }
+
+  /** Hanya untuk tracker mode IMAGE. */
+  detectImage(image: HTMLCanvasElement): FaceSample {
+    return this.toSample(this.lm.detect(image).faceLandmarks[0], image.width, image.height);
+  }
+
+  private toSample(face: { x: number; y: number }[] | undefined, w: number, h: number): FaceSample {
     if (!face || face.length < FACE_POINT_COUNT) return { found: false, points: this.points };
-    const w = video.videoWidth;
-    const h = video.videoHeight;
     for (let i = 0; i < FACE_POINT_COUNT; i++) {
       const p = face[i]!;
       this.points[i * 2] = p.x * w;
