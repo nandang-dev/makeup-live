@@ -1,0 +1,154 @@
+{
+  "styles": [
+    {
+      "code": "8",
+      "name": "Straight Long Hair",
+      "tags": [],
+      "src": "/overlays/hair/8.png",
+      "anchors": {
+        "forehead": [
+          89,
+          43.1
+        ],
+        "chin": [
+          92.1,
+          121.3
+        ],
+        "right": [
+          53.8,
+          74.8
+        ],
+        "left": [
+          121.1,
+          72.7
+        ]
+      },
+      "source": "Kaggle: charaiveti/women-hairstyles — CC0 (UJI INTERNAL, asal foto tidak jelas)"
+    },
+    {
+      "code": "7",
+      "name": "Straight Long Hair",
+      "tags": [],
+      "src": "/overlays/hair/7.png",
+      "anchors": {
+        "forehead": [
+          96.6,
+          43.8
+        ],
+        "chin": [
+          89.2,
+          129
+        ],
+        "right": [
+          60.4,
+          73.5
+        ],
+        "left": [
+          130.8,
+          80.1
+        ]
+      },
+      "source": "Kaggle: charaiveti/women-hairstyles — CC0 (UJI INTERNAL, asal foto tidak jelas)"
+    },
+    {
+      "code": "5",
+      "name": "Straight Long Hair",
+      "tags": [],
+      "src": "/overlays/hair/5.png",
+      "anchors": {
+        "forehead": [
+          82.9,
+          14.1
+        ],
+        "chin": [
+          105.5,
+          91.5
+        ],
+        "right": [
+          56.2,
+          53.6
+        ],
+        "left": [
+          121.9,
+          34.4
+        ]
+      },
+      "source": "Kaggle: charaiveti/women-hairstyles — CC0 (UJI INTERNAL, asal foto tidak jelas)"
+    },
+    {
+      "code": "2",
+      "name": "Straight Long Hair",
+      "tags": [],
+      "src": "/overlays/hair/2.png",
+      "anchors": {
+        "forehead": [
+          54.7,
+          40.9
+        ],
+        "chin": [
+          60.7,
+          117.6
+        ],
+        "right": [
+          27.2,
+          69.6
+        ],
+        "left": [
+          92.4,
+          67.5
+        ]
+      },
+      "source": "Kaggle: charaiveti/women-hairstyles — CC0 (UJI INTERNAL, asal foto tidak jelas)"
+    },
+    {
+      "code": "15",
+      "name": "Straight Long Hair",
+      "tags": [],
+      "src": "/overlays/hair/15.png",
+      "anchors": {
+        "forehead": [
+          95.1,
+          46.1
+        ],
+        "chin": [
+          96.7,
+          128.7
+        ],
+        "right": [
+          60.2,
+          80.2
+        ],
+        "left": [
+          127,
+          78
+        ]
+      },
+      "source": "Kaggle: charaiveti/women-hairstyles — CC0 (UJI INTERNAL, asal foto tidak jelas)"
+    },
+    {
+      "code": "10",
+      "name": "Straight Long Hair",
+      "tags": [],
+      "src": "/overlays/hair/10.png",
+      "anchors": {
+        "forehead": [
+          77.9,
+          49.4
+        ],
+        "chin": [
+          76.6,
+          122.2
+        ],
+        "right": [
+          45.5,
+          76
+        ],
+        "left": [
+          108.5,
+          77.5
+        ]
+      },
+      "source": "Kaggle: charaiveti/women-hairstyles — CC0 (UJI INTERNAL, asal foto tidak jelas)"
+    }
+  ]
+}
