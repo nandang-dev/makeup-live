@@ -35,6 +35,10 @@ export interface Product {
   brand_code: string;
   category_code: CategoryCode;
   name: string;
+  /** Deskripsi singkat untuk halaman detail; null = dibuat otomatis dari data produk. */
+  description: string | null;
+  /** Foto produk (http(s) atau path situs); null = ilustrasi otomatis dari warna shade. */
+  image_url: string | null;
   /** Rupiah; null = harga tidak ditampilkan. */
   price: number | null;
   /** Hanya http/https; null = tombol Beli disembunyikan. */

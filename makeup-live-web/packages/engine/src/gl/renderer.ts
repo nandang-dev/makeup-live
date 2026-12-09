@@ -2,9 +2,9 @@
 // Pass per frame:
 //   1. unggah frame video → tekstur
 //   2. mask wajah (setengah resolusi), satu tekstur tiga kanal:
-//        R = bibir (kontur luar − rongga mulut), G = eyeshadow (gradasi kelopak), B = celah mata
-//   3. haluskan tepi mask (blur Gaussian terpisah H lalu V, ketiga kanal sekaligus)
-//   4. komposit ke canvas, urutan tetap: rambut → blush → eyeshadow → bibir.
+//        R = bibir (kontur luar − rongga mulut), G = eyeshadow (gradasi kelopak), B = celah mata, A = alis
+//   3. haluskan tepi mask (blur Gaussian terpisah H lalu V, keempat kanal sekaligus)
+//   4. komposit ke canvas, urutan tetap: rambut → blush → eyeshadow → alis → bibir.
 //      Recolor mempertahankan rasio luminans asli supaya tidak terlihat seperti stiker.
 //      Blush dihitung analitik (elips Gaussian) di shader, tanpa pass mask.
 //   4a. (rambut 3D) "botak": piksel rambut diisi warna sekitarnya. Pass kecil menulis warna video
@@ -18,7 +18,16 @@ import type { Rgb } from '../color';
 import type { HairMask } from '../tracking/hairSegmenter';
 import type { Finish } from '../types';
 import { fanTriangles, LIP_INNER, LIP_OUTER } from '../masks/lips';
-import { cheekEllipses, EYE_RING_L, EYE_RING_R, EYESHADOW_VERTS, eyeshadowMesh, faceWidth } from '../masks/face';
+import {
+  BROW_VERTS,
+  browMesh,
+  cheekEllipses,
+  EYE_RING_L,
+  EYE_RING_R,
+  EYESHADOW_VERTS,
+  eyeshadowMesh,
+  faceWidth,
+} from '../masks/face';
 import { compileProgram, createTarget, createTexture, deleteTarget, type RenderTarget } from './util';
 
 const FULLSCREEN_VS = `#version 300 es
@@ -74,12 +83,12 @@ uniform vec2 uStep;
 out vec4 o;
 void main() {
   float w[5] = float[](0.2270270, 0.1945946, 0.1216216, 0.0540540, 0.0162162);
-  vec3 v = texture(uTex, vUv).rgb * w[0];
+  vec4 v = texture(uTex, vUv) * w[0];
   for (int i = 1; i < 5; i++) {
-    v += texture(uTex, vUv + uStep * float(i)).rgb * w[i];
-    v += texture(uTex, vUv - uStep * float(i)).rgb * w[i];
+    v += texture(uTex, vUv + uStep * float(i)) * w[i];
+    v += texture(uTex, vUv - uStep * float(i)) * w[i];
   }
-  o = vec4(v, 1.0);
+  o = v;
 }`;
 
 const COMPOSITE_FS = `#version 300 es
@@ -128,6 +137,10 @@ uniform float uShadowOn;
 uniform vec3 uShadowColor;
 uniform float uShadowOpacity;
 uniform int uShadowFinish;
+
+uniform float uBrowOn;
+uniform vec3 uBrowColor;
+uniform float uBrowOpacity;
 
 uniform float uLipOn;
 uniform vec3 uLipColor;
@@ -252,6 +265,15 @@ void main() {
     if (uShadowFinish == 3) t += vec3(sparkle(px, 0.08) * 0.35 + 0.03);
     else if (uShadowFinish != 0) t += vec3(0.02);
     c = mix(c, t, m * uShadowOpacity);
+  }
+  if (uBrowOn > 0.5) {
+    // Pigmen pensil hanya menggelapkan: rambut alis yang lebih gelap dari pensil tetap terlihat (tekstur alami).
+    float m = texture(uFaceMask, vUv).a * (1.0 - eyeOpen);
+    float shade = clamp(lum(c) / max(uSkinRef, 0.004), 0.0, 1.2);
+    vec3 t = min(c, uBrowColor * mix(0.7, 1.05, shade));
+    // Guratan halus memanjang ke samping supaya tidak terlihat seperti blok warna rata.
+    float strokes = 0.8 + 0.2 * hash(floor(px / vec2(4.0, 1.5)));
+    c = mix(c, t, m * uBrowOpacity * strokes);
   }
   if (uLipOn > 0.5) {
     float m = fm.r;
@@ -385,6 +407,8 @@ export interface FrameInput {
   lips: FaceFx | null;
   blush: FaceFx | null;
   eyeshadow: FaceFx | null;
+  /** Pensil alis (finish diabaikan, selalu matte). */
+  brow?: FaceFx | null;
   hair: HairLayer | null;
   /** Mask rambut baru untuk diunggah (selain lewat `hair`); null = pakai mask terakhir. */
   hairMask?: HairMask | null;
@@ -452,6 +476,10 @@ export class Renderer {
     pos: new Float32Array(EYESHADOW_VERTS * 2),
     val: new Float32Array(EYESHADOW_VERTS),
   };
+  private browBuf: { pos: Float32Array; val: Float32Array } = {
+    pos: new Float32Array(BROW_VERTS * 2),
+    val: new Float32Array(BROW_VERTS),
+  };
   private width = 0;
   private height = 0;
 
@@ -474,6 +502,7 @@ export class Renderer {
       'uBgMode', 'uPerson', 'uPersonTexel', 'uGateOn', 'uGateHair', 'uBodyO', 'uBodyDown', 'uBodyScale', 'uHeadR', 'uBgFill', 'uBgFillLevels', 'uBgBlur', 'uBgTex', 'uBgScale',
       'uBlushOn', 'uBlushColor', 'uBlushOpacity', 'uCheek0', 'uCheek1', 'uCheekDir',
       'uShadowOn', 'uShadowColor', 'uShadowOpacity', 'uShadowFinish',
+      'uBrowOn', 'uBrowColor', 'uBrowOpacity',
       'uLipOn', 'uLipColor', 'uLipOpacity', 'uLipRef', 'uLipFinish',
     ]);
 
@@ -608,7 +637,8 @@ export class Renderer {
     const lips = pts ? input.lips : null;
     const blush = pts ? input.blush : null;
     const shadow = pts ? input.eyeshadow : null;
-    if (pts && (lips || blush || shadow)) this.drawFaceMask(pts, !!lips, !!shadow);
+    const brow = pts ? (input.brow ?? null) : null;
+    if (pts && (lips || blush || shadow || brow)) this.drawFaceMask(pts, !!lips, !!shadow, !!brow);
 
     // Komposit ke canvas
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -700,6 +730,12 @@ export class Renderer {
       gl.uniform1i(u.uShadowFinish!, FINISH_CODE[shadow.finish]);
     }
 
+    gl.uniform1f(u.uBrowOn!, brow ? 1 : 0);
+    if (brow) {
+      gl.uniform3f(u.uBrowColor!, ...brow.color);
+      gl.uniform1f(u.uBrowOpacity!, brow.opacity);
+    }
+
     gl.uniform1f(u.uLipOn!, lips ? 1 : 0);
     if (lips) {
       gl.uniform3f(u.uLipColor!, ...lips.color);
@@ -785,7 +821,7 @@ export class Renderer {
   private clearMask(): void {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.maskA!.fbo);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
@@ -798,14 +834,14 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, ring.length * 3);
   }
 
-  private drawFaceMask(points: Float32Array, lips: boolean, shadow: boolean): void {
+  private drawFaceMask(points: Float32Array, lips: boolean, shadow: boolean, brow: boolean): void {
     const gl = this.gl;
     const a = this.maskA!;
     const b = this.maskB!;
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, a.fbo);
     gl.viewport(0, 0, a.width, a.height);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0); // alpha = kanal alis
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.polyProg);
     gl.uniform2f(this.polyU.uSize!, this.width, this.height);
@@ -834,6 +870,17 @@ export class Renderer {
       gl.bufferData(gl.ARRAY_BUFFER, this.shadowBuf.val, gl.DYNAMIC_DRAW);
       gl.uniform4f(this.polyU.uColor!, 1, 1, 1, 1);
       gl.drawArrays(gl.TRIANGLES, 0, EYESHADOW_VERTS);
+    }
+    if (brow) {
+      gl.colorMask(false, false, false, true);
+      this.browBuf = browMesh(points, this.browBuf);
+      gl.bindVertexArray(this.gradVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.gradPosVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.browBuf.pos, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.gradValVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.browBuf.val, gl.DYNAMIC_DRAW);
+      gl.uniform4f(this.polyU.uColor!, 1, 1, 1, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, BROW_VERTS);
     }
     gl.colorMask(true, true, true, true);
 

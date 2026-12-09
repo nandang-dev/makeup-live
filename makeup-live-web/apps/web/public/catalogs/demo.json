@@ -22,9 +22,14 @@
       "sort_order": 3
     },
     {
+      "code": "eyebrow",
+      "name": "Pensil Alis",
+      "sort_order": 4
+    },
+    {
       "code": "hair",
       "name": "Cat Rambut",
-      "sort_order": 4
+      "sort_order": 5
     }
   ],
   "brands": [
@@ -603,6 +608,58 @@
           "name": "MC-15 Blue Black",
           "hex": "#151A2A",
           "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "sd-brow-pencil",
+      "brand_code": "wardah",
+      "category_code": "eyebrow",
+      "name": "Precise Brow Pencil",
+      "description": "Produk contoh (fiktif) untuk demo. Pensil alis ujung tipis untuk mengisi celah dan mempertegas bentuk alis.",
+      "image_url": null,
+      "price": 45000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "hitam",
+          "name": "Hitam",
+          "hex": "#1E1A18",
+          "opacity": 0.7,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "dark-brown",
+          "name": "Dark Brown",
+          "hex": "#3A2A21",
+          "opacity": 0.7,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "brown",
+          "name": "Brown",
+          "hex": "#5B3E2D",
+          "opacity": 0.7,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "grey-brown",
+          "name": "Grey Brown",
+          "hex": "#64574E",
+          "opacity": 0.7,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "light-brown",
+          "name": "Light Brown",
+          "hex": "#86654F",
+          "opacity": 0.7,
           "finish": "matte",
           "swatch_url": null
         }

@@ -21,7 +21,18 @@ export function productsFor(catalog: Catalog, category: CategoryCode, brand: str
   return catalog.products.filter((p) => p.category_code === category && (brand === null || p.brand_code === brand));
 }
 
-const EFFECT_CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'hair'];
+/** Cocokkan kata kunci ke brand, nama produk, nama shade, dan deskripsi (tanpa beda huruf besar/kecil). */
+export function searchProducts(catalog: Catalog, products: Product[], query: string): Product[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return products;
+  return products.filter((p) => {
+    const brand = catalog.brands.find((b) => b.code === p.brand_code)?.name ?? '';
+    const text = [brand, p.name, p.description ?? '', ...p.shades.map((s) => s.name)].join(' ').toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+const EFFECT_CATEGORIES: readonly EffectCategory[] = ['lipstick', 'blush', 'eyeshadow', 'eyebrow', 'hair'];
 
 /** Parameter engine untuk setiap kategori (null = efek dilepas). Pilihan yang tidak ada di katalog diabaikan. */
 export function effectsFor(catalog: Catalog, selection: SelectionMap): Record<EffectCategory, EffectParams | null> {

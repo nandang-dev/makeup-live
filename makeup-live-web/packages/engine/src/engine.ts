@@ -384,7 +384,8 @@ export class MakeupEngine {
     const lipFx = this.effects.get('lipstick');
     const blushFx = this.effects.get('blush');
     const shadowFx = this.effects.get('eyeshadow');
-    const anyFace = !!(lipFx || blushFx || shadowFx || this.overlay || this.hair3dActive); // overlay butuh cahaya kulit
+    const browFx = this.effects.get('eyebrow');
+    const anyFace = !!(lipFx || blushFx || shadowFx || browFx || this.overlay || this.hair3dActive); // overlay butuh cahaya kulit
     if (this.frameNo % LIGHT_EVERY === 0) {
       this.light.update(video, anyFace ? points : null, !!lipFx, hairFx ? this.lastHairMask : null);
     }
@@ -397,6 +398,7 @@ export class MakeupEngine {
       lips: show ? faceFx(lipFx) : null,
       blush: show ? faceFx(blushFx) : null,
       eyeshadow: show ? faceFx(shadowFx) : null,
+      brow: show ? faceFx(browFx) : null,
       lipRef: this.light.lipLum,
       skinRef: this.light.skinLum,
       time: now / 1000,

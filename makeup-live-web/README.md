@@ -71,6 +71,12 @@ Catat baris metrik kecil di bawah kartu (P/L, dahi, rahang, dagu) per orang bese
 
 Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
 
+## Pemilihan produk
+
+- Tiap tab kategori: kotak cari (menempel bersama tab) → kartu produk (foto/ilustrasi, harga, titik warna) → detail produk (deskripsi + pilihan warna).
+- Field opsional produk di katalog: `description` (null = ringkasan otomatis dari data) dan `image_url` (http(s) atau path situs; null = ilustrasi kemasan diwarnai shade).
+- Kategori `eyebrow` (Pensil Alis): area antara tepi atas & bawah alis dari landmark, pigmen hanya menggelapkan sehingga rambut alis asli tetap terlihat.
+
 ## Latar belakang
 
 - Tombol ikon di atas tombol foto: latar asli, buram, atau gradasi prosedural (`apps/web/src/data/backgrounds.ts`, tanpa berkas gambar).

@@ -29,6 +29,9 @@ export const UPPER_LID_L: readonly number[] = [263, 466, 388, 387, 386, 385, 384
 /** Tepi bawah alis, dari ujung luar ke ujung dalam. */
 export const BROW_LOWER_R: readonly number[] = [46, 53, 52, 65, 55];
 export const BROW_LOWER_L: readonly number[] = [276, 283, 282, 295, 285];
+/** Tepi atas alis, sejajar kolom dengan BROW_LOWER_* (ujung luar → ujung dalam). */
+export const BROW_UPPER_R: readonly number[] = [70, 63, 105, 66, 107];
+export const BROW_UPPER_L: readonly number[] = [300, 293, 334, 296, 336];
 /** Celah mata (kelopak atas + bawah) untuk mengecualikan bola mata dari eyeshadow. */
 export const EYE_RING_R: readonly number[] = [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7];
 export const EYE_RING_L: readonly number[] = [263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249];
@@ -161,6 +164,47 @@ export function eyeshadowMesh(
         push(c, v1);
         push(d, v1);
       }
+    }
+  }
+  return { pos, val };
+}
+
+/** Intensitas pensil alis per kolom (ujung luar → pangkal): pangkal lebih tipis seperti hasil pensil asli. */
+const BROW_STRENGTH: readonly number[] = [0.85, 1, 1, 0.8, 0.5];
+
+/** Jumlah verteks segitiga alis kedua sisi. */
+export const BROW_VERTS = 2 * (BROW_UPPER_R.length - 1) * 6;
+
+/**
+ * Mesh alis kedua sisi: pita antara tepi atas dan bawah alis, dipecah per kolom (bukan kipas dari titik
+ * tengah, karena alis melengkung dan kipas akan keluar dari bentuknya).
+ */
+export function browMesh(
+  points: Float32Array,
+  out?: { pos: Float32Array; val: Float32Array },
+): { pos: Float32Array; val: Float32Array } {
+  const pos = out && out.pos.length >= BROW_VERTS * 2 ? out.pos : new Float32Array(BROW_VERTS * 2);
+  const val = out && out.val.length >= BROW_VERTS ? out.val : new Float32Array(BROW_VERTS);
+  let v = 0;
+  const push = (i: number, value: number): void => {
+    pos[v * 2] = points[i * 2]!;
+    pos[v * 2 + 1] = points[i * 2 + 1]!;
+    val[v] = value;
+    v++;
+  };
+  for (const [up, lo] of [
+    [BROW_UPPER_R, BROW_LOWER_R],
+    [BROW_UPPER_L, BROW_LOWER_L],
+  ] as const) {
+    for (let k = 0; k < up.length - 1; k++) {
+      const s0 = BROW_STRENGTH[k]!;
+      const s1 = BROW_STRENGTH[k + 1]!;
+      push(up[k]!, s0);
+      push(up[k + 1]!, s1);
+      push(lo[k + 1]!, s1);
+      push(up[k]!, s0);
+      push(lo[k + 1]!, s1);
+      push(lo[k]!, s0);
     }
   }
   return { pos, val };

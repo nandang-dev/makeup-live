@@ -18,8 +18,10 @@ export type HairLoad =
 interface TryOnState {
   catalog: Catalog | null;
   tab: TabCode;
-  /** Filter brand per tab; null = semua brand. */
-  brandFilter: Partial<Record<CategoryCode, string | null>>;
+  /** Produk yang sedang dibuka di halaman detail (tab aktif); null = daftar produk. */
+  productOpen: string | null;
+  /** Kata kunci pencarian produk di tab aktif (reset saat ganti tab). */
+  productQuery: string;
   selection: SelectionMap;
   compare: boolean;
   /** Engine yang sedang berjalan (null sebelum kamera siap). */
@@ -41,7 +43,8 @@ interface TryOnState {
   backgroundLoad: 'idle' | 'loading' | 'ready' | 'error';
   setCatalog: (catalog: Catalog) => void;
   setTab: (tab: TabCode) => void;
-  setBrand: (category: CategoryCode, brand: string | null) => void;
+  setProductOpen: (code: string | null) => void;
+  setProductQuery: (query: string) => void;
   /** Pilih shade; memilih shade yang sudah aktif = lepas. */
   toggleShade: (category: CategoryCode, productCode: string, shadeCode: string) => void;
   clear: (category: CategoryCode) => void;
@@ -62,7 +65,8 @@ interface TryOnState {
 export const useTryOnStore = create<TryOnState>((set) => ({
   catalog: null,
   tab: 'lipstick',
-  brandFilter: {},
+  productOpen: null,
+  productQuery: '',
   selection: {},
   compare: false,
   engine: null,
@@ -76,9 +80,10 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   background: 'none',
   backgroundLoad: 'idle',
   setCatalog: (catalog) =>
-    set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, brandFilter: {} }),
-  setTab: (tab) => set({ tab }),
-  setBrand: (category, brand) => set((s) => ({ brandFilter: { ...s.brandFilter, [category]: brand } })),
+    set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, productOpen: null, productQuery: '' }),
+  setTab: (tab) => set({ tab, productOpen: null, productQuery: '' }),
+  setProductOpen: (productOpen) => set({ productOpen }),
+  setProductQuery: (productQuery) => set({ productQuery }),
   toggleShade: (category, product_code, shade_code) =>
     set((s) => {
       const cur = s.selection[category];

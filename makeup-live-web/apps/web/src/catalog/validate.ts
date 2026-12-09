@@ -2,7 +2,7 @@
 import type { Finish } from '@makeup-live/engine';
 import type { Brand, Catalog, Category, CategoryCode, Product, Shade } from './types';
 
-const CATEGORY_CODES: readonly CategoryCode[] = ['lipstick', 'blush', 'eyeshadow', 'hair'];
+const CATEGORY_CODES: readonly CategoryCode[] = ['lipstick', 'blush', 'eyeshadow', 'eyebrow', 'hair'];
 const FINISHES: readonly Finish[] = ['matte', 'satin', 'glossy', 'shimmer'];
 const HEX = /^#[0-9a-f]{6}$/i;
 const CODE = /^[a-z0-9][a-z0-9-]*$/;
@@ -59,6 +59,17 @@ class Reader {
       return null;
     }
     return v;
+  }
+
+  /** Teks opsional: tidak ada/kosong = null. */
+  optStr(o: Obj, key: string, path: string): string | null {
+    const v = o[key];
+    if (v === undefined || v === null) return null;
+    if (typeof v !== 'string') {
+      this.fail(`${path}.${key}`, 'harus teks atau null');
+      return null;
+    }
+    return v.trim() || null;
   }
 
   arr(o: Obj, key: string, path: string): unknown[] {
@@ -136,7 +147,17 @@ export function validateCatalog(raw: unknown): Catalog {
     const path = `products[${i}]`;
     if (!isObj(v)) {
       r.fail(path, 'harus objek');
-      return { code: '', brand_code: '', category_code: 'lipstick', name: '', price: null, buy_url: null, shades: [] };
+      return {
+        code: '',
+        brand_code: '',
+        category_code: 'lipstick',
+        name: '',
+        description: null,
+        image_url: null,
+        price: null,
+        buy_url: null,
+        shades: [],
+      };
     }
     const brand_code = r.str(v, 'brand_code', path);
     if (brand_code && !brandCodes.has(brand_code)) r.fail(`${path}.brand_code`, `brand "${brand_code}" tidak ada di brands`);
@@ -153,6 +174,8 @@ export function validateCatalog(raw: unknown): Catalog {
       brand_code,
       category_code,
       name: r.str(v, 'name', path),
+      description: r.optStr(v, 'description', path),
+      image_url: r.url(v, 'image_url', path, true),
       price: typeof price === 'number' ? price : null,
       buy_url: r.url(v, 'buy_url', path, false),
       shades,
