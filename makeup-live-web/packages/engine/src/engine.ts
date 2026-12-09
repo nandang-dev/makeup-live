@@ -367,7 +367,7 @@ export class MakeupEngine {
     });
     if (this.hair3d) {
       this.hair3d.setDebug(this.showLandmarks);
-      this.hair3d.render(show ? pose : null, video.videoWidth, video.videoHeight, this.roomShade());
+      this.hair3d.render(show ? pose : null, points, video.videoWidth, video.videoHeight, this.roomShade());
     }
 
     this.statFrames++;

@@ -10,6 +10,8 @@ import {
   DoubleSide,
   Group,
   HemisphereLight,
+  LinearFilter,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -18,9 +20,11 @@ import {
   Scene,
   SRGBColorSpace,
   WebGLRenderer,
+  Vector2,
   type Material,
   type Object3D,
 } from 'three';
+import { FACE_OVAL, JAW_ANGLE_L, JAW_ANGLE_R } from '../masks/face';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
@@ -48,6 +52,20 @@ const MP_FAR = 10000;
  */
 const BODY_MIN: [number, number, number] = [-35, -90, -45];
 const BODY_MAX: [number, number, number] = [35, -7, -2];
+
+/**
+ * Oklusi 2,5D dari siluet pengguna sendiri (landmark tiap frame), karena kepala penghalang generik
+ * tidak pernah pas dengan wajah tiap orang. Fragmen rambut di dalam siluet wajah yang posisinya
+ * (ruang kanonik) di belakang bidang ini disembunyikan; poni di depan dahi (z > 5) tetap tampil.
+ * Tepi wajah kanonik ada di z −2,4 (sisi) s.d. +4,5 (dahi/dagu).
+ */
+const Z_CUT_FACE = 0.5;
+/** Di area leher (bawah rahang): rambut di belakang leher hilang, yang jatuh ke depan bahu tetap. */
+const Z_CUT_NECK = -0.5;
+/** Panjang area leher ke bawah, relatif terhadap tinggi wajah (dahi→dagu). */
+const NECK_LENGTH = 1.3;
+/** Mask oklusi dibuat di resolusi lebih kecil; cukup untuk tepi siluet. */
+const OCC_SCALE = 0.5;
 
 /** Pseudo-acak deterministik (tekstur sama tiap kali dibuat). */
 function rng(seed: number): () => number {
@@ -144,12 +162,46 @@ export class Hair3DLayer {
   private height = 0;
   private drawn = false;
   private debug = false;
+  private readonly occCanvas = document.createElement('canvas');
+  private readonly occCtx = this.occCanvas.getContext('2d')!;
+  private readonly occTex = new CanvasTexture(this.occCanvas);
+  private readonly occUniforms = {
+    uOccMask: { value: this.occTex },
+    uViewport: { value: new Vector2(1, 1) },
+    uWorldToCanon: { value: new Matrix4() },
+    uZCutFace: { value: Z_CUT_FACE },
+    uZCutNeck: { value: Z_CUT_NECK },
+  };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(1);
     this.renderer.setClearColor(0x000000, 0);
     this.strands.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    this.occTex.minFilter = LinearFilter;
+    this.occTex.generateMipmaps = false;
+    this.hairMat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.occUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform mat4 uWorldToCanon;\nvarying vec3 vCanon;')
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvCanon = (uWorldToCanon * modelMatrix * vec4(transformed, 1.0)).xyz;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform sampler2D uOccMask;\nuniform vec2 uViewport;\nuniform float uZCutFace;\nuniform float uZCutNeck;\nvarying vec3 vCanon;',
+        )
+        .replace(
+          '#include <clipping_planes_fragment>',
+          [
+            '#include <clipping_planes_fragment>',
+            'vec2 occ = texture2D(uOccMask, gl_FragCoord.xy / uViewport).rg;',
+            'if ((occ.r > 0.5 && vCanon.z < uZCutFace) || (occ.g > 0.5 && vCanon.z < uZCutNeck)) discard;',
+          ].join('\n'),
+        );
+    };
 
     this.head.matrixAutoUpdate = false;
     this.head.add(this.hairSlot);
@@ -216,13 +268,16 @@ export class Hair3DLayer {
    * Render satu frame. `pose` = matriks kanonik→kamera (null = sembunyikan).
    * `shade` meredupkan cahaya di ruangan gelap supaya rambut tidak "menyala" di atas video.
    */
-  render(pose: Float32Array | null, width: number, height: number, shade: number): void {
+  render(pose: Float32Array | null, points: Float32Array | null, width: number, height: number, shade: number): void {
     if (width !== this.width || height !== this.height) {
       this.width = width;
       this.height = height;
       this.renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
+      this.occCanvas.width = Math.max(1, Math.round(width * OCC_SCALE));
+      this.occCanvas.height = Math.max(1, Math.round(height * OCC_SCALE));
+      this.occUniforms.uViewport.value.set(width, height);
     }
     if (!pose || !this.hair) {
       if (this.drawn) {
@@ -233,6 +288,8 @@ export class Hair3DLayer {
     }
     this.head.matrix.fromArray(pose);
     this.head.matrixWorldNeedsUpdate = true;
+    this.occUniforms.uWorldToCanon.value.copy(this.head.matrix).invert();
+    this.drawOcclusion(points);
     this.hemi.intensity = 1.1 * shade;
     this.key.intensity = 1.6 * shade;
     this.renderer.render(this.scene, this.camera);
@@ -261,7 +318,47 @@ export class Hair3DLayer {
     const mats: Material[] = [this.hairMat, this.hiddenMat, this.debugMat];
     mats.forEach((m) => m.dispose());
     this.strands.dispose();
+    this.occTex.dispose();
     this.renderer.dispose();
+  }
+
+  /** R = siluet wajah, G = area leher di bawah rahang (piksel video × OCC_SCALE, origin kiri-atas). */
+  private drawOcclusion(points: Float32Array | null): void {
+    const ctx = this.occCtx;
+    const { width: w, height: h } = this.occCanvas;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, w, h);
+    if (points) {
+      const k = OCC_SCALE;
+      const px = (i: number) => points[i * 2]! * k;
+      const py = (i: number) => points[i * 2 + 1]! * k;
+      ctx.globalCompositeOperation = 'lighter';
+
+      ctx.fillStyle = '#ff0000';
+      ctx.beginPath();
+      FACE_OVAL.forEach((i, n) => (n ? ctx.lineTo(px(i), py(i)) : ctx.moveTo(px(i), py(i))));
+      ctx.closePath();
+      ctx.fill();
+
+      // Leher: dari sudut rahang ke bawah searah sumbu wajah (dahi → dagu), sedikit menyempit.
+      const dx = px(152) - px(10);
+      const dy = py(152) - py(10);
+      const ax = px(JAW_ANGLE_R);
+      const ay = py(JAW_ANGLE_R);
+      const bx = px(JAW_ANGLE_L);
+      const by = py(JAW_ANGLE_L);
+      const inset = (t: number, a: number, b: number) => a + (b - a) * t;
+      ctx.fillStyle = '#00ff00';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.lineTo(inset(0.9, ax, bx) + dx * NECK_LENGTH, inset(0.9, ay, by) + dy * NECK_LENGTH);
+      ctx.lineTo(inset(0.1, ax, bx) + dx * NECK_LENGTH, inset(0.1, ay, by) + dy * NECK_LENGTH);
+      ctx.closePath();
+      ctx.fill();
+    }
+    this.occTex.needsUpdate = true;
   }
 
   private addOccluder(mesh: Mesh): void {

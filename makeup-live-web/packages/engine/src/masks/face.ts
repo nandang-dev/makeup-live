@@ -4,6 +4,15 @@
 type Vec2 = [number, number];
 
 /** Tepi wajah kanan/kiri subjek (untuk lebar wajah & lebar pipi saat kepala menoleh). */
+/** Garis tepi wajah (dahi → kanan subjek → dagu → kiri), urutan melingkar. */
+export const FACE_OVAL: readonly number[] = [
+  10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150,
+  136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
+];
+/** Sudut rahang (dipakai untuk lebar leher). */
+export const JAW_ANGLE_R = 172;
+export const JAW_ANGLE_L = 397;
+
 export const FACE_EDGE_R = 234;
 export const FACE_EDGE_L = 454;
 /** Sudut luar mata kanan/kiri subjek (garis mata → kemiringan kepala). */
