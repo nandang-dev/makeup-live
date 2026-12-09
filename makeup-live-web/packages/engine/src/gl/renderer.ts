@@ -7,7 +7,8 @@
 //   4. komposit ke canvas, urutan tetap: rambut → blush → eyeshadow → bibir.
 //      Recolor mempertahankan rasio luminans asli supaya tidak terlihat seperti stiker.
 //      Blush dihitung analitik (elips Gaussian) di shader, tanpa pass mask.
-//   5. (debug) titik landmark
+//   5. overlay 2D (hijab/gaya rambut): quad bertekstur ditempel lewat affine, di atas semua efek
+//   6. (debug) titik landmark
 import type { Rgb } from '../color';
 import type { HairMask } from '../tracking/hairSegmenter';
 import type { Finish } from '../types';
@@ -168,6 +169,32 @@ void main() {
   o = vec4(toSrgb(clamp(c, 0.0, 1.0)), 1.0);
 }`;
 
+const OVERLAY_VS = `#version 300 es
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec2 aUv;
+uniform vec2 uSize;
+out vec2 vUv;
+void main() {
+  vec2 c = aPos / uSize * 2.0 - 1.0;
+  gl_Position = vec4(c.x, -c.y, 0.0, 1.0); // canvas: atas layar = clip y +1
+  vUv = aUv;
+}`;
+
+// Aset grayscale diwarnai: abu 50% = warna tint persis, lebih terang/gelap = lipatan kain.
+const OVERLAY_FS = `#version 300 es
+precision mediump float;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform float uTintOn;
+uniform vec3 uTint;
+uniform float uShade;
+out vec4 o;
+void main() {
+  vec4 t = texture(uTex, vUv);
+  vec3 rgb = uTintOn > 0.5 ? uTint * (t.r / 0.5) : t.rgb;
+  o = vec4(clamp(rgb * uShade, 0.0, 1.0), t.a);
+}`;
+
 const FINISH_CODE: Record<Finish, number> = { matte: 0, satin: 1, glossy: 2, shimmer: 3 };
 
 /** Satu efek wajah yang aktif (warna sudah linear). */
@@ -185,6 +212,16 @@ export interface HairLayer {
   refLum: number;
 }
 
+/** Overlay siap gambar: posisi 4 sudut (piksel video) + warna. */
+export interface OverlayLayer {
+  /** kiri-atas, kanan-atas, kiri-bawah, kanan-bawah */
+  corners: [[number, number], [number, number], [number, number], [number, number]];
+  /** Warna sRGB 0..1; null = warna asli gambar. */
+  tint: Rgb | null;
+  /** Pengali terang sesuai cahaya ruangan. */
+  shade: number;
+}
+
 export interface FrameInput {
   /** Landmark wajah (piksel video); null = wajah tidak terdeteksi → semua efek wajah disembunyikan. */
   points: Float32Array | null;
@@ -192,6 +229,7 @@ export interface FrameInput {
   blush: FaceFx | null;
   eyeshadow: FaceFx | null;
   hair: HairLayer | null;
+  overlay: OverlayLayer | null;
   /** Luminans rata-rata bibir dan kulit pipi (linear), acuan recolor. */
   lipRef: number;
   skinRef: number;
@@ -211,6 +249,13 @@ export class Renderer {
   private readonly polyProg: WebGLProgram;
   private readonly blurProg: WebGLProgram;
   private readonly compProg: WebGLProgram;
+  private readonly overlayProg: WebGLProgram;
+  private readonly overlayU: Uniforms;
+  private readonly overlayVao: WebGLVertexArrayObject;
+  private readonly overlayVbo: WebGLBuffer;
+  private readonly overlayTex: WebGLTexture;
+  private hasOverlayImage = false;
+  private readonly overlayBuf = new Float32Array(16);
   private readonly polyU: Uniforms;
   private readonly blurU: Uniforms;
   private readonly compU: Uniforms;
@@ -242,6 +287,8 @@ export class Renderer {
     this.polyProg = compileProgram(gl, POLY_VS, FILL_FS);
     this.blurProg = compileProgram(gl, FULLSCREEN_VS, BLUR_FS);
     this.compProg = compileProgram(gl, FULLSCREEN_VS, COMPOSITE_FS);
+    this.overlayProg = compileProgram(gl, OVERLAY_VS, OVERLAY_FS);
+    this.overlayU = uniforms(gl, this.overlayProg, ['uSize', 'uTex', 'uTintOn', 'uTint', 'uShade']);
     this.polyU = uniforms(gl, this.polyProg, ['uSize', 'uYSign', 'uPointSize', 'uColor']);
     this.blurU = uniforms(gl, this.blurProg, ['uFlipY', 'uTex', 'uStep']);
     this.compU = uniforms(gl, this.compProg, [
@@ -258,7 +305,13 @@ export class Renderer {
     const gradPosVbo = gl.createBuffer();
     const gradValVbo = gl.createBuffer();
     const emptyVao = gl.createVertexArray();
-    if (!vao || !vbo || !gradVao || !gradPosVbo || !gradValVbo || !emptyVao) throw new Error('Buffer WebGL gagal dibuat');
+    const overlayVao = gl.createVertexArray();
+    const overlayVbo = gl.createBuffer();
+    if (!vao || !vbo || !gradVao || !gradPosVbo || !gradValVbo || !emptyVao || !overlayVao || !overlayVbo) {
+      throw new Error('Buffer WebGL gagal dibuat');
+    }
+    this.overlayVao = overlayVao;
+    this.overlayVbo = overlayVbo;
     this.vao = vao;
     this.vbo = vbo;
     this.gradVao = gradVao;
@@ -278,12 +331,36 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, gradValVbo);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(overlayVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, overlayVbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
     gl.bindVertexArray(null);
     // Atribut intensitas saat array-nya nonaktif (vao biasa) = 1.
     gl.vertexAttrib1f(1, 1);
 
     this.videoTex = createTexture(gl);
     this.hairTex = createTexture(gl);
+    this.overlayTex = createTexture(gl);
+  }
+
+  /** Unggah gambar overlay (sekali per gambar, bukan tiap frame); null = lepas. */
+  setOverlayImage(image: TexImageSource | null): void {
+    const gl = this.gl;
+    if (!image) {
+      this.hasOverlayImage = false;
+      return;
+    }
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.overlayTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    // Mipmap: overlay biasanya diperkecil jauh dari ukuran aslinya; tanpa ini tepinya bergerigi.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.hasOverlayImage = true;
   }
 
   resize(width: number, height: number): void {
@@ -371,6 +448,7 @@ export class Renderer {
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    if (input.overlay && this.hasOverlayImage) this.drawOverlay(input.overlay);
     if (input.debugPoints) this.drawPoints(input.debugPoints);
   }
 
@@ -387,6 +465,10 @@ export class Renderer {
     if (this.maskB) deleteTarget(gl, this.maskB);
     gl.deleteTexture(this.videoTex);
     gl.deleteTexture(this.hairTex);
+    gl.deleteTexture(this.overlayTex);
+    gl.deleteBuffer(this.overlayVbo);
+    gl.deleteVertexArray(this.overlayVao);
+    gl.deleteProgram(this.overlayProg);
     gl.deleteBuffer(this.vbo);
     gl.deleteBuffer(this.gradPosVbo);
     gl.deleteBuffer(this.gradValVbo);
@@ -482,6 +564,41 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, b.tex);
     gl.uniform2f(this.blurU.uStep!, 0, stepPx / a.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  private drawOverlay(layer: OverlayLayer): void {
+    const gl = this.gl;
+    const uv = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ] as const;
+    const buf = this.overlayBuf;
+    for (let i = 0; i < 4; i++) {
+      buf[i * 4] = layer.corners[i]![0];
+      buf[i * 4 + 1] = layer.corners[i]![1];
+      buf[i * 4 + 2] = uv[i]![0];
+      buf[i * 4 + 3] = uv[i]![1];
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.width, this.height);
+    gl.useProgram(this.overlayProg);
+    gl.bindVertexArray(this.overlayVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.overlayVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, buf, gl.DYNAMIC_DRAW);
+    const u = this.overlayU;
+    gl.uniform2f(u.uSize!, this.width, this.height);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.overlayTex);
+    gl.uniform1i(u.uTex!, 3);
+    gl.uniform1f(u.uTintOn!, layer.tint ? 1 : 0);
+    if (layer.tint) gl.uniform3f(u.uTint!, ...layer.tint);
+    gl.uniform1f(u.uShade!, layer.shade);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
   }
 
   private drawPoints(points: Float32Array): void {

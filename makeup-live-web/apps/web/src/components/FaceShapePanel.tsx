@@ -1,26 +1,58 @@
 import { useEffect, useState } from 'react';
 import { FACE_SHAPE_GUIDE, type StyleTip } from '../data/hairstyles';
+import { HIJAB_COLORS } from '../data/overlays';
 import { useTryOnStore } from '../store/tryOnStore';
+import { HijabTryOn } from './HijabTryOn';
+
+const NO_RECOMMENDATION: ReadonlySet<string> = new Set();
 
 type ScanState = { kind: 'idle' } | { kind: 'scanning'; progress: number };
 
 type Tab = 'hair' | 'hijab';
 
 function TipList({ tips }: { tips: StyleTip[] }) {
+  const hijab = useTryOnStore((s) => s.hijab);
+  const setHijab = useTryOnStore((s) => s.setHijab);
   return (
     <ul className="tips">
       {tips.map((t) => (
         <li key={t.name}>
-          <strong>{t.name}</strong>
-          <span>{t.why}</span>
+          <div className="tips__text">
+            <strong>{t.name}</strong>
+            <span>{t.why}</span>
+          </div>
+          {t.overlay && (
+            <button
+              type="button"
+              className="chip-btn"
+              aria-pressed={hijab?.style === t.overlay}
+              onClick={() => setHijab({ style: t.overlay!, color: hijab?.color ?? HIJAB_COLORS[0]!.hex })}
+            >
+              Coba
+            </button>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Pindai bentuk wajah → rekomendasi gaya rambut & hijab (Fase 2b). */
+/** Tab Bentuk Wajah: pindai → rekomendasi gaya rambut & hijab, plus coba hijab langsung di kamera. */
 export function FaceShapePanel() {
+  const result = useTryOnStore((s) => s.faceShape);
+  const recommended = result
+    ? new Set(FACE_SHAPE_GUIDE[result.shape].hijab.flatMap((t) => (t.overlay ? [t.overlay] : [])))
+    : NO_RECOMMENDATION;
+  return (
+    <>
+      <FaceShapeScan />
+      <HijabTryOn recommended={recommended} />
+    </>
+  );
+}
+
+/** Pindai bentuk wajah → rekomendasi gaya rambut & hijab (Fase 2b). */
+function FaceShapeScan() {
   const engine = useTryOnStore((s) => s.engine);
   const result = useTryOnStore((s) => s.faceShape);
   const setResult = useTryOnStore((s) => s.setFaceShape);

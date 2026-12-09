@@ -4,6 +4,8 @@ import type { FaceShape } from '@makeup-live/engine';
 export interface StyleTip {
   name: string;
   why: string;
+  /** Kode gaya di HIJAB_STYLES bila bisa dicoba langsung di kamera. */
+  overlay?: string;
 }
 
 export interface FaceShapeGuide {
@@ -29,8 +31,8 @@ export const FACE_SHAPE_GUIDE: Record<FaceShape, FaceShapeGuide> = {
     ],
     hairAvoid: 'Poni tebal yang menutupi seluruh dahi, karena menyembunyikan proporsi yang sudah seimbang.',
     hijab: [
-      { name: 'Pashmina loose', why: 'Hampir semua gaya cocok; lilitan longgar terlihat santai.' },
-      { name: 'Segi empat simpel', why: 'Garis rapi mengikuti bentuk wajah yang sudah seimbang.' },
+      { name: 'Pashmina loose', why: 'Hampir semua gaya cocok; lilitan longgar terlihat santai.', overlay: 'pashmina' },
+      { name: 'Segi empat simpel', why: 'Garis rapi mengikuti bentuk wajah yang sudah seimbang.', overlay: 'segi-empat' },
       { name: 'Turban', why: 'Menonjolkan wajah karena proporsinya sudah pas.' },
     ],
     hijabAvoid: 'Tidak ada larangan khusus; sesuaikan dengan acara.',
@@ -47,8 +49,8 @@ export const FACE_SHAPE_GUIDE: Record<FaceShape, FaceShapeGuide> = {
     hairAvoid: 'Bob sedagu dan poni rata tebal, karena menegaskan lebar wajah.',
     hijab: [
       { name: 'Volume di atas kepala', why: 'Menambah tinggi sehingga wajah terlihat lebih panjang.' },
-      { name: 'Lilitan membentuk huruf V di dagu', why: 'Garis V memanjangkan wajah.' },
-      { name: 'Pashmina menjuntai ke depan', why: 'Garis vertikal di sisi wajah merampingkan pipi.' },
+      { name: 'Lilitan membentuk huruf V di dagu', why: 'Garis V memanjangkan wajah.', overlay: 'segi-empat' },
+      { name: 'Pashmina menjuntai ke depan', why: 'Garis vertikal di sisi wajah merampingkan pipi.', overlay: 'pashmina' },
     ],
     hijabAvoid: 'Lilitan ketat yang menekan pipi, karena membuat wajah terlihat lebih bulat.',
   },
@@ -64,7 +66,7 @@ export const FACE_SHAPE_GUIDE: Record<FaceShape, FaceShapeGuide> = {
     hairAvoid: 'Bob lurus tumpul sedagu dan belahan tengah yang licin, karena menegaskan rahang.',
     hijab: [
       { name: 'Draping lembut menutup sudut rahang', why: 'Lipatan melengkung melembutkan rahang tegas.' },
-      { name: 'Pashmina berlapis', why: 'Lapisan kain mengaburkan garis lurus di sisi wajah.' },
+      { name: 'Pashmina berlapis', why: 'Lapisan kain mengaburkan garis lurus di sisi wajah.', overlay: 'pashmina' },
       { name: 'Bagian depan sedikit mengembang', why: 'Menyeimbangkan lebar rahang.' },
     ],
     hijabAvoid: 'Segi empat dengan lipatan tegas tepat di garis rahang.',
@@ -81,7 +83,7 @@ export const FACE_SHAPE_GUIDE: Record<FaceShape, FaceShapeGuide> = {
     hairAvoid: 'Volume besar di puncak kepala dan poni sangat pendek, karena menambah lebar bagian atas.',
     hijab: [
       { name: 'Draping lebar di bawah dagu', why: 'Menambah lebar di bawah agar seimbang dengan dahi.' },
-      { name: 'Pashmina menyamping', why: 'Melembutkan dagu yang runcing.' },
+      { name: 'Pashmina menyamping', why: 'Melembutkan dagu yang runcing.', overlay: 'pashmina' },
       { name: 'Bagian atas rata (tanpa volume)', why: 'Tidak menambah lebar di dahi.' },
     ],
     hijabAvoid: 'Volume tinggi di atas kepala.',
