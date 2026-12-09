@@ -1,4 +1,4 @@
-import type { Finish } from '@makeup-live/engine';
+import type { Finish, MakeupEngine } from '@makeup-live/engine';
 import { create } from 'zustand';
 
 /** Palet uji (belum katalog). Rambut sengaja warna gelap–medium (lihat overview §6). */
@@ -30,6 +30,9 @@ interface SpikeState {
   showLandmarks: boolean;
   hairEvery: number;
   hairLoad: HairLoad;
+  /** Engine yang sedang berjalan (null sebelum kamera siap); dipakai fitur seperti pindai bentuk wajah. */
+  engine: MakeupEngine | null;
+  setEngine: (engine: MakeupEngine | null) => void;
   setHairLoad: (h: HairLoad) => void;
   setLayer: (key: LayerKey, patch: Partial<LayerState>) => void;
   setShowLandmarks: (on: boolean) => void;
@@ -44,6 +47,8 @@ export const useSpikeStore = create<SpikeState>((set) => ({
   showLandmarks: false,
   hairEvery: 1,
   hairLoad: { state: 'idle' },
+  engine: null,
+  setEngine: (engine) => set({ engine }),
   setHairLoad: (hairLoad) => set({ hairLoad }),
   setLayer: (key, patch) => set((s) => ({ [key]: { ...s[key], ...patch } }) as Pick<SpikeState, typeof key>),
   setShowLandmarks: (showLandmarks) => set({ showLandmarks }),

@@ -213,3 +213,23 @@ body { overscroll-behavior: none; }
   .app { flex-direction: row; }
   .panel { width: 360px; justify-content: center; max-height: none; }
 }
+
+/* Fase 2b: bentuk wajah */
+.btn--small { padding: 6px 14px; font-size: 0.85rem; }
+.btn:disabled { opacity: 0.5; }
+.hint { color: var(--muted); font-size: 0.8rem; }
+.link { background: none; border: 0; color: var(--fg); text-decoration: underline; font-size: 0.85rem; cursor: pointer; padding: 4px; }
+.scan { flex: 1; min-width: 120px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.scan__bar { height: 100%; background: var(--accent); transition: width 0.15s linear; }
+.shape-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.shape-card__head { display: flex; justify-content: space-between; align-items: flex-start; }
+.shape-card__head h2 { margin: 0; font-size: 1.3rem; }
+.shape-card__desc, .shape-card__avoid { margin: 0; font-size: 0.85rem; }
+.shape-card__avoid { color: var(--muted); }
+.shape-card__metrics { margin: 0; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { flex: 1; padding: 6px; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: var(--fg); font-size: 0.85rem; }
+.tabs button[aria-selected='true'] { background: var(--accent); border-color: var(--accent); }
+.tips { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.tips li { display: flex; flex-direction: column; font-size: 0.85rem; }
+.tips li span { color: var(--muted); font-size: 0.8rem; }

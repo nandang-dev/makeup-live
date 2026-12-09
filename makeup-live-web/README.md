@@ -55,4 +55,16 @@ scripts/           vendor-mediapipe.mjs (wasm + model, SHA-256 dikunci), dev-htt
 
 Bila ada yang aneh, screenshot dengan **Titik wajah** dinyalakan sangat membantu kalibrasi.
 
+### Uji Fase 2b (bentuk wajah)
+
+Tekan **Analisis bentuk wajah**, lihat lurus ke kamera ±2 detik.
+
+| Uji | Target |
+|---|---|
+| Ulangi 3× pada orang yang sama | Hasil bentuk wajah sama |
+| Menoleh saat dipindai | Progres berhenti (frame menoleh diabaikan), lanjut saat lurus lagi |
+| 5 orang dengan bentuk wajah berbeda | Hasil masuk akal menurut penilaian manusia |
+
+Catat baris metrik kecil di bawah kartu (P/L, dahi, rahang, dagu) per orang beserta bentuk wajah yang "seharusnya". Data ini dipakai menyetel ambang `FACE_SHAPE_RULES`.
+
 Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visual.
