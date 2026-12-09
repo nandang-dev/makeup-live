@@ -12,112 +12,128 @@
       "name": "Gaya 1",
       "src": "/models/hair3d/hair1.glb",
       "length": "medium",
-      "tris": 26577
+      "tris": 26577,
+      "thumb": "/models/hair3d/thumbs/hair1.png"
     },
     {
       "code": "hair2",
       "name": "Gaya 2",
       "src": "/models/hair3d/hair2.glb",
       "length": "short",
-      "tris": 15000
+      "tris": 15000,
+      "thumb": "/models/hair3d/thumbs/hair2.png"
     },
     {
       "code": "hair3",
       "name": "Gaya 3",
       "src": "/models/hair3d/hair3.glb",
       "length": "long",
-      "tris": 7080
+      "tris": 7080,
+      "thumb": "/models/hair3d/thumbs/hair3.png"
     },
     {
       "code": "hair4",
       "name": "Gaya 4",
       "src": "/models/hair3d/hair4.glb",
       "length": "short",
-      "tris": 9708
+      "tris": 9708,
+      "thumb": "/models/hair3d/thumbs/hair4.png"
     },
     {
       "code": "hair5",
       "name": "Gaya 5",
       "src": "/models/hair3d/hair5.glb",
       "length": "short",
-      "tris": 9001
+      "tris": 9001,
+      "thumb": "/models/hair3d/thumbs/hair5.png"
     },
     {
       "code": "hair6",
       "name": "Gaya 6",
       "src": "/models/hair3d/hair6.glb",
       "length": "medium",
-      "tris": 4507
+      "tris": 4507,
+      "thumb": "/models/hair3d/thumbs/hair6.png"
     },
     {
       "code": "hair7",
       "name": "Gaya 7",
       "src": "/models/hair3d/hair7.glb",
       "length": "long",
-      "tris": 3947
+      "tris": 3947,
+      "thumb": "/models/hair3d/thumbs/hair7.png"
     },
     {
       "code": "hair8",
       "name": "Gaya 8",
       "src": "/models/hair3d/hair8.glb",
       "length": "short",
-      "tris": 4011
+      "tris": 4011,
+      "thumb": "/models/hair3d/thumbs/hair8.png"
     },
     {
       "code": "hair9",
       "name": "Gaya 9",
       "src": "/models/hair3d/hair9.glb",
       "length": "short",
-      "tris": 7411
+      "tris": 7411,
+      "thumb": "/models/hair3d/thumbs/hair9.png"
     },
     {
       "code": "hair10",
       "name": "Gaya 10",
       "src": "/models/hair3d/hair10.glb",
       "length": "short",
-      "tris": 8377
+      "tris": 8377,
+      "thumb": "/models/hair3d/thumbs/hair10.png"
     },
     {
       "code": "hair11",
       "name": "Gaya 11",
       "src": "/models/hair3d/hair11.glb",
       "length": "short",
-      "tris": 9901
+      "tris": 9901,
+      "thumb": "/models/hair3d/thumbs/hair11.png"
     },
     {
       "code": "hair12",
       "name": "Gaya 12",
       "src": "/models/hair3d/hair12.glb",
       "length": "short",
-      "tris": 6841
+      "tris": 6841,
+      "thumb": "/models/hair3d/thumbs/hair12.png"
     },
     {
       "code": "hair13",
       "name": "Gaya 13",
       "src": "/models/hair3d/hair13.glb",
       "length": "long",
-      "tris": 7868
+      "tris": 7868,
+      "thumb": "/models/hair3d/thumbs/hair13.png"
     },
     {
       "code": "hair14",
       "name": "Gaya 14",
       "src": "/models/hair3d/hair14.glb",
       "length": "long",
-      "tris": 9466
+      "tris": 9466,
+      "thumb": "/models/hair3d/thumbs/hair14.png"
     },
     {
       "code": "hair15",
       "name": "Gaya 15",
       "src": "/models/hair3d/hair15.glb",
       "length": "long",
-      "tris": 9786
+      "tris": 9786,
+      "thumb": "/models/hair3d/thumbs/hair15.png"
     },
     {
       "code": "hair20",
       "name": "Gaya 20",
       "src": "/models/hair3d/hair20.glb",
       "length": "long",
-      "tris": 11357
+      "tris": 11357,
+      "thumb": "/models/hair3d/thumbs/hair20.png"
     }
   ]
 }

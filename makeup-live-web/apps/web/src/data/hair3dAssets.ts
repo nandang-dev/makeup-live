@@ -7,6 +7,8 @@ export interface Hair3DAsset {
   code: string;
   name: string;
   src: string;
+  /** Pratinjau kotak (hasil scripts/hair3d-thumbs.mjs); null = belum ada. */
+  thumb: string | null;
   length: HairLength;
   /** Koreksi posisi (cm, ruang wajah kanonik) bila model sedikit meleset. */
   offset?: [number, number, number];
@@ -24,19 +26,13 @@ export const HAIR3D_MANIFEST_URL = '/models/hair3d/manifest.json';
 
 export const HAIR_LENGTH_LABEL: Record<HairLength, string> = { short: 'Pendek', medium: 'Sedang', long: 'Panjang' };
 
-/** Warna rambut siap pakai (sRGB). */
-export const HAIR3D_COLORS: { name: string; hex: string }[] = [
-  { name: 'Hitam', hex: '#1b1512' },
-  { name: 'Cokelat tua', hex: '#3b2519' },
-  { name: 'Cokelat', hex: '#6b4423' },
-  { name: 'Karamel', hex: '#9a6a3a' },
-  { name: 'Pirang', hex: '#c8a06a' },
-  { name: 'Merah anggur', hex: '#5a1f2a' },
-];
+/** Warna rambut 3D bila belum ada shade Cat Rambut yang dipilih (hitam alami). */
+export const DEFAULT_HAIR3D_COLOR = '#1b1512';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isModelPath = (v: unknown): v is string => typeof v === 'string' && /^\/models\/hair3d\/[\w.-]+\.glb$/.test(v);
+const isThumbPath = (v: unknown): v is string => typeof v === 'string' && /^\/models\/hair3d\/thumbs\/[\w.-]+\.(png|webp)$/.test(v);
 const isVec3 = (v: unknown): v is [number, number, number] =>
   Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -55,6 +51,7 @@ export function parseHair3DManifest(raw: unknown): Hair3DManifest | null {
       code: s.code,
       name: s.name,
       src: s.src,
+      thumb: isThumbPath(s.thumb) ? s.thumb : null,
       length: s.length === 'short' || s.length === 'long' ? s.length : 'medium',
       offset: isVec3(s.offset) ? s.offset : undefined,
       scale: typeof s.scale === 'number' && s.scale > 0 ? s.scale : undefined,

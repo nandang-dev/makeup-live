@@ -16,6 +16,7 @@
     "prebuild": "npm run vendor",
     "build": "npm run build -w apps/web",
     "hair3d": "node scripts/hair3d-extract.mjs",
+    "hair3d:thumbs": "node scripts/hair3d-thumbs.mjs",
     "typecheck": "tsc -p packages/engine --noEmit && tsc -p apps/web --noEmit",
     "test": "vitest run"
   },

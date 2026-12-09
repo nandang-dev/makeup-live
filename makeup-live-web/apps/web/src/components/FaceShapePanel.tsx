@@ -39,16 +39,36 @@ function TipList({ tips }: { tips: StyleTip[] }) {
   );
 }
 
-/** Tab Bentuk Wajah: pindai → rekomendasi gaya rambut, plus coba gaya rambut langsung di kamera. */
+type HairView = 'try' | 'analyze';
+
+/** Tab Gaya Rambut: sub-tab "Coba Gaya" (kartu gaya rambut) dan "Analisis Wajah" (pindai → rekomendasi). */
 export function FaceShapePanel() {
   const result = useTryOnStore((s) => s.faceShape);
+  const [view, setView] = useState<HairView>('try');
   const recommended = result
     ? new Set(FACE_SHAPE_GUIDE[result.shape].hair.flatMap((t) => (t.tag ? [t.tag] : [])))
     : NO_RECOMMENDATION;
+  const views: { code: HairView; name: string }[] = [
+    { code: 'try', name: 'Coba Gaya' },
+    { code: 'analyze', name: 'Analisis Wajah' },
+  ];
   return (
     <>
-      <FaceShapeScan />
-      <HairstyleTryOn recommended={recommended} />
+      <div className="seg" role="tablist" aria-label="Gaya rambut">
+        {views.map((v) => (
+          <button
+            key={v.code}
+            type="button"
+            role="tab"
+            className="seg__btn"
+            aria-selected={view === v.code}
+            onClick={() => setView(v.code)}
+          >
+            {v.name}
+          </button>
+        ))}
+      </div>
+      {view === 'try' ? <HairstyleTryOn recommended={recommended} /> : <FaceShapeScan />}
     </>
   );
 }

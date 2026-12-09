@@ -6,11 +6,14 @@ import { ASSET_SIZE, withDelegate, type VisionAssets } from './vision';
 export interface HairMask {
   width: number;
   height: number;
-  /** Peluang rambut 0..255 per piksel, baris dari atas. Buffer dipakai ulang antar panggilan. */
+  /** Peluang kelas (rambut/orang) 0..255 per piksel, baris dari atas. Buffer dipakai ulang antar panggilan. */
   data: Uint8Array;
 }
 
-/** Segmentasi rambut (model MediaPipe hair_segmenter, ±0,8 MB). Hanya dibuat saat kategori rambut aktif. */
+/**
+ * Segmentasi satu kelas dari model MediaPipe: rambut (hair_segmenter, ±0,8 MB) atau orang
+ * (selfie_segmenter, ±0,25 MB, untuk ganti latar). Hanya dibuat saat fiturnya dipakai.
+ */
 export class HairSegmenter {
   private buf = new Uint8Array(0);
 
@@ -22,8 +25,23 @@ export class HairSegmenter {
     onProgress?: (fraction: number) => void,
     mode: 'VIDEO' | 'IMAGE' = 'VIDEO',
   ): Promise<HairSegmenter> {
+    return HairSegmenter.load(assets, 'hair_segmenter.tflite', ASSET_SIZE.hairModel, onProgress, mode);
+  }
+
+  /** Segmentasi orang (latar belakang = 1 − mask). */
+  static createPerson(assets: VisionAssets, onProgress?: (fraction: number) => void): Promise<HairSegmenter> {
+    return HairSegmenter.load(assets, 'selfie_segmenter.tflite', ASSET_SIZE.personModel, onProgress, 'VIDEO');
+  }
+
+  private static async load(
+    assets: VisionAssets,
+    file: string,
+    size: number,
+    onProgress: ((fraction: number) => void) | undefined,
+    mode: 'VIDEO' | 'IMAGE',
+  ): Promise<HairSegmenter> {
     const { ImageSegmenter } = await import('@mediapipe/tasks-vision');
-    const model = await fetchBytes(`${assets.base}hair_segmenter.tflite`, ASSET_SIZE.hairModel, onProgress);
+    const model = await fetchBytes(`${assets.base}${file}`, size, onProgress);
     const { task, delegate } = await withDelegate((d) =>
       ImageSegmenter.createFromOptions(assets.fileset, {
         baseOptions: { modelAssetBuffer: model, delegate: d },
@@ -52,7 +70,7 @@ export class HairSegmenter {
   /** Mask hanya valid di dalam callback; salin ke buffer milik kita sebelum keluar. */
   private copyMask(result: ImageSegmenterResult): HairMask | null {
     const masks = result.confidenceMasks;
-    // Model rambut: indeks 0 = latar, 1 = rambut.
+    // Dua kanal (indeks 0 = latar, 1 = kelas); satu kanal = langsung peluang kelas.
     const mask = masks?.[masks.length > 1 ? 1 : 0];
     if (!mask) return null;
     const src = mask.getAsFloat32Array();

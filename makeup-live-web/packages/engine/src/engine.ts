@@ -23,6 +23,11 @@ export interface EngineOptions {
   hair3dCanvas?: HTMLCanvasElement;
 }
 
+/** Ganti latar belakang: buram, atau gambar (di-"cover" ke ukuran kamera). */
+export type BackgroundParams =
+  | { kind: 'blur' }
+  | { kind: 'image'; image: HTMLCanvasElement | HTMLImageElement | ImageBitmap };
+
 interface FaceShapeScan {
   analyzer: FaceShapeAnalyzer;
   onProgress: (progress: number) => void;
@@ -74,6 +79,11 @@ export class MakeupEngine {
   private hair3d: Hair3DLayer | null = null;
   private hair3dLoading: Promise<Hair3DLayer> | null = null;
   private hair3dActive = false;
+  private person: HairSegmenter | null = null;
+  private personLoading: Promise<HairSegmenter> | null = null;
+  private background: BackgroundParams['kind'] | null = null;
+  /** Mask orang frame sebelumnya, untuk meredam kedip di tepi. */
+  private personPrev: Uint8Array | null = null;
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -143,6 +153,7 @@ export class MakeupEngine {
     this.stop();
     this.face.close();
     this.hair?.close();
+    this.person?.close();
     this.hair3d?.dispose();
     this.hair3d = null;
     this.renderer.dispose();
@@ -197,6 +208,20 @@ export class MakeupEngine {
     const layer = await this.ensureHair3D();
     // Bisa saja sudah dilepas selagi three.js diunduh.
     await layer.setStyle(this.hair3dActive ? style : null);
+  }
+
+  /**
+   * Ganti latar belakang (null = latar asli). Resolve setelah model segmentasi orang (±0,25 MB)
+   * termuat; reject bila gagal dimuat.
+   */
+  async setBackground(params: BackgroundParams | null): Promise<void> {
+    this.background = params?.kind ?? null;
+    if (!params) this.personPrev = null;
+    this.renderer.setBackgroundImage(params?.kind === 'image' ? params.image : null);
+    if (!params) return;
+    // Mask rambut menjaga rambut panjang/mengembang saat area di luar kepala & badan dibuang.
+    void this.ensureHair();
+    await this.ensurePerson();
   }
 
   /** Mode bandingkan: tampilkan wajah asli tanpa efek (efek tetap tersimpan). */
@@ -267,6 +292,19 @@ export class MakeupEngine {
     return this.hair3dLoading;
   }
 
+  private ensurePerson(): Promise<HairSegmenter> {
+    if (!this.personLoading) {
+      this.personLoading = HairSegmenter.createPerson(this.assets).then(
+        (p) => (this.person = p),
+        (e: unknown) => {
+          this.personLoading = null;
+          throw e;
+        },
+      );
+    }
+    return this.personLoading;
+  }
+
   private ensureHair(): Promise<void> {
     if (!this.hairLoading) {
       this.onLoad({ stage: 'hair-download', progress: 0 });
@@ -329,12 +367,18 @@ export class MakeupEngine {
 
     const hairFx = this.effects.get('hair');
     let newHairMask: HairMask | null = null;
-    if ((hairFx || this.hair3dActive) && this.hair && this.frameNo % this.hairEvery === 0) {
+    if ((hairFx || this.hair3dActive || this.background) && this.hair && this.frameNo % this.hairEvery === 0) {
       const h0 = performance.now();
       newHairMask = this.hair.segment(video, ts);
       this.statHairMs += performance.now() - h0;
       this.statHairFrames++;
       if (newHairMask) this.lastHairMask = newHairMask;
+    }
+
+    let newPersonMask: HairMask | null = null;
+    if (this.background && this.person && this.frameNo % this.hairEvery === 0) {
+      newPersonMask = this.person.segment(video, ts);
+      if (newPersonMask) this.smoothPerson(newPersonMask.data);
     }
 
     const lipFx = this.effects.get('lipstick');
@@ -362,6 +406,8 @@ export class MakeupEngine {
         : null,
       hairMask: newHairMask,
       bald,
+      personMask: newPersonMask,
+      background: show ? this.background : null,
       overlay: show && points ? this.overlayLayer(points) : null,
       debugPoints: this.showLandmarks && points ? points : null,
     });
@@ -384,6 +430,17 @@ export class MakeupEngine {
     const m = overlayTransform(ov.anchors, points);
     if (!m) return null;
     return { corners: overlayCorners(m, ov.width, ov.height), tint: ov.tint, shade: this.roomShade() };
+  }
+
+  /** Rata-rata bergerak dengan frame sebelumnya: tepi tidak berkedip, tetap cukup cepat mengikuti gerak. */
+  private smoothPerson(d: Uint8Array): void {
+    const prev = this.personPrev;
+    if (prev && prev.length === d.length) {
+      for (let i = 0; i < d.length; i++) d[i] = (d[i]! * 3 + prev[i]! * 2) / 5;
+      prev.set(d);
+    } else {
+      this.personPrev = d.slice();
+    }
   }
 
   /** Ruangan gelap → overlay/rambut ikut lebih gelap supaya tidak "menyala" di atas video. */

@@ -33,6 +33,11 @@ await fetchPinned(
   join(out, 'hair_segmenter.tflite'),
   '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84',
 );
+await fetchPinned(
+  'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite',
+  join(out, 'selfie_segmenter.tflite'),
+  '191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b',
+);
 
 const version = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')).version;
-console.log(`mediapipe tasks-vision ${version} + face_landmarker.task + hair_segmenter.tflite → ${out}`);
+console.log(`mediapipe tasks-vision ${version} + face_landmarker.task + hair_segmenter.tflite + selfie_segmenter.tflite → ${out}`);

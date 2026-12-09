@@ -1,6 +1,7 @@
 import type { FaceShapeResult, MakeupEngine } from '@makeup-live/engine';
+import type { BackgroundCode } from '../data/backgrounds';
 import type { HairAsset } from '../data/hairAssets';
-import { HAIR3D_COLORS, type Hair3DManifest } from '../data/hair3dAssets';
+import type { Hair3DManifest } from '../data/hair3dAssets';
 import { create } from 'zustand';
 import type { SelectionMap } from '../catalog/select';
 import type { Catalog, CategoryCode } from '../catalog/types';
@@ -34,8 +35,10 @@ interface TryOnState {
   hair3d: Hair3DManifest | null;
   /** Kode gaya rambut 3D yang sedang dicoba; null = rambut asli. */
   hair3dStyle: string | null;
-  hair3dColor: string;
   hair3dLoad: 'idle' | 'loading' | 'ready' | 'error';
+  /** Latar belakang kamera (tidak ikut "Hapus semua", karena bukan efek makeup). */
+  background: BackgroundCode;
+  backgroundLoad: 'idle' | 'loading' | 'ready' | 'error';
   setCatalog: (catalog: Catalog) => void;
   setTab: (tab: TabCode) => void;
   setBrand: (category: CategoryCode, brand: string | null) => void;
@@ -51,8 +54,9 @@ interface TryOnState {
   setHairstyle: (code: string | null) => void;
   setHair3D: (manifest: Hair3DManifest | null) => void;
   setHair3DStyle: (code: string | null) => void;
-  setHair3DColor: (hex: string) => void;
   setHair3DLoad: (state: TryOnState['hair3dLoad']) => void;
+  setBackground: (code: BackgroundCode) => void;
+  setBackgroundLoad: (state: TryOnState['backgroundLoad']) => void;
 }
 
 export const useTryOnStore = create<TryOnState>((set) => ({
@@ -68,8 +72,9 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   hairstyle: null,
   hair3d: null,
   hair3dStyle: null,
-  hair3dColor: HAIR3D_COLORS[0]!.hex,
   hair3dLoad: 'idle',
+  background: 'none',
+  backgroundLoad: 'idle',
   setCatalog: (catalog) =>
     set({ catalog, tab: catalog.categories[0]?.code ?? 'face-shape', selection: {}, brandFilter: {} }),
   setTab: (tab) => set({ tab }),
@@ -90,6 +95,7 @@ export const useTryOnStore = create<TryOnState>((set) => ({
   setHairstyle: (hairstyle) => set({ hairstyle }),
   setHair3D: (hair3d) => set({ hair3d }),
   setHair3DStyle: (hair3dStyle) => set({ hair3dStyle }),
-  setHair3DColor: (hair3dColor) => set({ hair3dColor }),
   setHair3DLoad: (hair3dLoad) => set({ hair3dLoad }),
+  setBackground: (background) => set({ background }),
+  setBackgroundLoad: (backgroundLoad) => set({ backgroundLoad }),
 }));

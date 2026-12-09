@@ -12,6 +12,7 @@ export const ASSET_SIZE = {
   wasm: 14_603_354,
   faceModel: 3_758_596,
   hairModel: 781_618,
+  personModel: 249_537,
 } as const;
 
 /** Nama berkas sama dengan pilihan FilesetResolver.forVisionTasks (varian non-module). */

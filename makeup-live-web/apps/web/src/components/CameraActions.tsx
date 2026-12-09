@@ -1,19 +1,38 @@
-import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { BACKGROUND_OPTIONS, type BackgroundCode } from '../data/backgrounds';
 import { useTryOnStore } from '../store/tryOnStore';
 import { composeSnapshot, shareOrDownload } from '../util/snapshot';
+import { BackgroundIcon, BlurIcon, CameraIcon, CompareIcon, NoneIcon, ResetIcon } from './icons';
 
-/** Tombol mengambang di atas kamera: bandingkan (tahan), reset, snapshot. */
+/** Tombol ikon mengambang di atas kamera: bandingkan (tahan), reset, latar belakang, foto. */
 export function CameraActions() {
-  const { engine, catalog, selection, hairstyle, setCompare, clearAll } = useTryOnStore();
+  const { engine, catalog, selection, hairstyle, hair3dStyle, setCompare, clearAll } = useTryOnStore();
+  const { background, backgroundLoad, setBackground } = useTryOnStore();
   const compare = useTryOnStore((s) => s.compare);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const hasEffect = Object.values(selection).some(Boolean) || hairstyle !== null;
+  const [bgOpen, setBgOpen] = useState(false);
+  const bgRef = useRef<HTMLDivElement>(null);
+  const hasEffect = Object.values(selection).some(Boolean) || hairstyle !== null || hair3dStyle !== null;
 
   const flash = (msg: string): void => {
     setToast(msg);
     setTimeout(() => setToast(null), 2500);
   };
+
+  useEffect(() => {
+    if (backgroundLoad === 'error') flash('Latar belakang gagal dimuat');
+  }, [backgroundLoad]);
+
+  // Tutup pilihan latar saat mengetuk di luar.
+  useEffect(() => {
+    if (!bgOpen) return;
+    const close = (e: globalThis.PointerEvent): void => {
+      if (!bgRef.current?.contains(e.target as Node)) setBgOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [bgOpen]);
 
   const snap = async (): Promise<void> => {
     if (!engine || busy) return;
@@ -46,21 +65,71 @@ export function CameraActions() {
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   };
 
+  const bgLabel = BACKGROUND_OPTIONS.find((o) => o.code === background)?.label ?? '';
+  const pick = (code: BackgroundCode): void => setBackground(code);
+
   return (
     <>
       <div className="cam-actions">
         {hasEffect && (
-          <button type="button" className="cam-btn" aria-pressed={compare} {...hold}>
-            {compare ? 'Sebelum' : 'Tahan: bandingkan'}
+          <button
+            type="button"
+            className="cam-btn"
+            aria-pressed={compare}
+            aria-label="Tahan untuk bandingkan"
+            title="Tahan untuk bandingkan"
+            {...hold}
+          >
+            <CompareIcon />
           </button>
         )}
         {hasEffect && (
-          <button type="button" className="cam-btn" onClick={clearAll}>
-            Hapus semua
+          <button type="button" className="cam-btn" aria-label="Hapus semua efek" title="Hapus semua efek" onClick={clearAll}>
+            <ResetIcon />
           </button>
         )}
-        <button type="button" className="cam-btn cam-btn--primary" disabled={!engine || busy} onClick={() => void snap()}>
-          {busy ? 'Menyimpan…' : 'Ambil foto'}
+        <div className="bg-menu" ref={bgRef}>
+          {bgOpen && (
+            <div className="bg-picker" role="radiogroup" aria-label="Latar belakang">
+              {BACKGROUND_OPTIONS.map((o) => (
+                <button
+                  key={o.code}
+                  type="button"
+                  role="radio"
+                  aria-checked={background === o.code}
+                  aria-label={o.label}
+                  title={o.label}
+                  className="bg-picker__opt"
+                  style={o.swatch ? { background: o.swatch } : undefined}
+                  onClick={() => pick(o.code)}
+                >
+                  {o.code === 'none' && <NoneIcon />}
+                  {o.code === 'blur' && <BlurIcon />}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            className={`cam-btn${background !== 'none' ? ' cam-btn--on' : ''}`}
+            aria-expanded={bgOpen}
+            aria-label={`Latar belakang: ${bgLabel}`}
+            title="Latar belakang"
+            disabled={!engine}
+            onClick={() => setBgOpen((v) => !v)}
+          >
+            {backgroundLoad === 'loading' ? <span className="cam-btn__spin" aria-hidden="true" /> : <BackgroundIcon />}
+          </button>
+        </div>
+        <button
+          type="button"
+          className="cam-btn cam-btn--primary"
+          aria-label={busy ? 'Menyimpan foto' : 'Ambil foto'}
+          title="Ambil foto"
+          disabled={!engine || busy}
+          onClick={() => void snap()}
+        >
+          {busy ? <span className="cam-btn__spin" aria-hidden="true" /> : <CameraIcon />}
         </button>
       </div>
       {compare && <div className="compare-badge">Tanpa makeup</div>}
