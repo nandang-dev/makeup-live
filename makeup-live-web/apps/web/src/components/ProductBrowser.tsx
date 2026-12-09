@@ -1,10 +1,9 @@
-import type { Finish } from '@makeup-live/engine';
 import { useMemo } from 'react';
 import { findShade, formatPrice, productsFor, searchProducts } from '../catalog/select';
 import type { Catalog, CategoryCode, Product, Shade } from '../catalog/types';
+import { localeInfo, useLocale, useT, type Locale, type Translate } from '../i18n';
+import { categoryName, productDescription } from '../i18n/catalog';
 import { useTryOnStore } from '../store/tryOnStore';
-
-const FINISH_LABEL: Record<Finish, string> = { matte: 'Matte', satin: 'Satin', glossy: 'Glossy', shimmer: 'Shimmer' };
 
 /** Titik warna yang ditampilkan di kartu sebelum diringkas jadi "+N". */
 const CARD_DOTS = 5;
@@ -13,12 +12,22 @@ function brandName(catalog: Catalog, code: string): string {
   return catalog.brands.find((b) => b.code === code)?.name ?? code;
 }
 
+function categoryLabel(catalog: Catalog, code: CategoryCode, locale: Locale, t: Translate): string {
+  const c = catalog.categories.find((x) => x.code === code);
+  return c ? categoryName(c, locale, t) : t(`category.${code}`);
+}
+
 /** Deskripsi dari katalog, atau ringkasan otomatis dari data produk (tanpa klaim yang tidak ada di data). */
-function describe(catalog: Catalog, product: Product): string {
-  if (product.description) return product.description;
-  const category = catalog.categories.find((c) => c.code === product.category_code)?.name ?? '';
-  const finishes = [...new Set(product.shades.map((s) => FINISH_LABEL[s.finish]))].join(' / ');
-  return `${category} ${finishes.toLowerCase()} dari ${brandName(catalog, product.brand_code)} dengan ${product.shades.length} pilihan warna. Coba warnanya langsung di kamera, lalu cek warna aslinya di toko resmi.`;
+function describe(catalog: Catalog, product: Product, locale: Locale, t: Translate): string {
+  const own = productDescription(product, locale);
+  if (own) return own;
+  const labels = [...new Set(product.shades.map((s) => t(`finish.${s.finish}`)))].join(' / ');
+  return t('product.autoDescription', {
+    category: categoryLabel(catalog, product.category_code, locale, t),
+    finishes: locale === 'id' ? labels.toLowerCase() : labels,
+    brand: brandName(catalog, product.brand_code),
+    n: product.shades.length,
+  });
 }
 
 /** Ilustrasi kemasan per kategori, diwarnai shade; dipakai bila katalog tidak punya foto produk. */
@@ -84,7 +93,8 @@ function ProductImage({ product, shades }: { product: Product; shades?: Shade[] 
 
 function ProductCard({ catalog, product, activeShade }: { catalog: Catalog; product: Product; activeShade: Shade | null }) {
   const open = useTryOnStore((s) => s.setProductOpen);
-  const price = formatPrice(product.price);
+  const t = useT();
+  const price = formatPrice(product.price, localeInfo(useLocale()).intl);
   const rest = product.shades.length - CARD_DOTS;
   return (
     <button
@@ -95,12 +105,12 @@ function ProductCard({ catalog, product, activeShade }: { catalog: Catalog; prod
     >
       <span className="product-card__img">
         <ProductImage product={product} shades={activeShade ? [activeShade, ...product.shades] : undefined} />
-        {activeShade && <span className="product-card__badge">Dicoba</span>}
+        {activeShade && <span className="product-card__badge">{t('product.trying')}</span>}
       </span>
       <span className="product-card__brand">{brandName(catalog, product.brand_code)}</span>
       <span className="product-card__name">{product.name}</span>
       {price && <span className="product-card__price">{price}</span>}
-      <span className="product-card__colors" aria-label={`${product.shades.length} warna`}>
+      <span className="product-card__colors" aria-label={t('product.colors', { n: product.shades.length })}>
         {product.shades.slice(0, CARD_DOTS).map((s) => (
           <i key={s.code} style={{ background: s.hex }} />
         ))}
@@ -114,7 +124,8 @@ function ProductCard({ catalog, product, activeShade }: { catalog: Catalog; prod
 export function ProductSearch({ catalog, category }: { catalog: Catalog; category: CategoryCode }) {
   const query = useTryOnStore((s) => s.productQuery);
   const setQuery = useTryOnStore((s) => s.setProductQuery);
-  const categoryName = catalog.categories.find((c) => c.code === category)?.name ?? '';
+  const t = useT();
+  const name = categoryLabel(catalog, category, useLocale(), t);
   return (
     <label className="search">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -124,8 +135,8 @@ export function ProductSearch({ catalog, category }: { catalog: Catalog; categor
       <input
         type="search"
         value={query}
-        placeholder={`Cari ${categoryName.toLowerCase()}, brand, atau warna`}
-        aria-label={`Cari ${categoryName}`}
+        placeholder={t('product.searchPlaceholder', { category: name.toLowerCase() })}
+        aria-label={t('product.searchLabel', { category: name })}
         onChange={(e) => setQuery(e.target.value)}
       />
     </label>
@@ -139,6 +150,7 @@ function ProductGrid({ catalog, category }: { catalog: Catalog; category: Catego
   const all = useMemo(() => productsFor(catalog, category, null), [catalog, category]);
   const products = useMemo(() => searchProducts(catalog, all, query), [catalog, all, query]);
   const active = sel ? findShade(catalog, sel) : null;
+  const t = useT();
 
   return (
     <>
@@ -149,12 +161,12 @@ function ProductGrid({ catalog, category }: { catalog: Catalog; category: Catego
             <strong>{active.shade.name}</strong> · {active.product.name}
           </button>
           <button type="button" className="link" onClick={() => clear(category)}>
-            Lepas
+            {t('product.remove')}
           </button>
         </div>
       )}
-      {!all.length && <p className="hint">Belum ada produk untuk kategori ini.</p>}
-      {all.length > 0 && !products.length && <p className="hint">Tidak ada produk yang cocok dengan “{query}”.</p>}
+      {!all.length && <p className="hint">{t('product.empty')}</p>}
+      {all.length > 0 && !products.length && <p className="hint">{t('product.noMatch', { query })}</p>}
       <div className="product-grid">
         {products.map((p) => (
           <ProductCard
@@ -174,8 +186,9 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
   const sel = useTryOnStore((s) => s.selection[category]);
   const { toggleShade, clear, setProductOpen } = useTryOnStore();
   const current = sel?.product_code === product.code ? product.shades.find((s) => s.code === sel.shade_code) ?? null : null;
-  const price = formatPrice(product.price);
-  const categoryName = catalog.categories.find((c) => c.code === category)?.name ?? '';
+  const t = useT();
+  const locale = useLocale();
+  const price = formatPrice(product.price, localeInfo(locale).intl);
 
   return (
     <div className="product-detail">
@@ -183,7 +196,7 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M15 5l-7 7 7 7" />
         </svg>
-        Semua {categoryName}
+        {t('product.back', { category: categoryLabel(catalog, category, locale, t) })}
       </button>
       <div className="product-detail__head">
         <span className="product-detail__img">
@@ -195,24 +208,26 @@ function ProductDetail({ catalog, product }: { catalog: Catalog; product: Produc
           {price && <span className="product-detail__price">{price}</span>}
           {product.buy_url && (
             <a className="btn btn--small" href={product.buy_url} target="_blank" rel="noopener noreferrer">
-              Beli
+              {t('product.buy')}
             </a>
           )}
         </div>
       </div>
-      <p className="product-detail__desc">{describe(catalog, product)}</p>
+      <p className="product-detail__desc">{describe(catalog, product, locale, t)}</p>
       <div className="product-detail__shades">
         <div className="product-detail__shade-head">
-          <span>Pilih warna</span>
+          <span>{t('product.pickColor')}</span>
           <span className="hint">
-            {current ? `${current.name} · ${FINISH_LABEL[current.finish]}` : `${product.shades.length} warna`}
+            {current
+              ? `${current.name} · ${t(`finish.${current.finish}`)}`
+              : t('product.colors', { n: product.shades.length })}
           </span>
         </div>
         <div className="shade-grid">
           <button
             type="button"
             className="swatch swatch--none"
-            aria-label="Tanpa efek"
+            aria-label={t('product.noEffect')}
             aria-pressed={!current}
             onClick={() => current && clear(category)}
           />

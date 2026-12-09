@@ -60,16 +60,25 @@ describe('validateCatalog', () => {
 
   it('deskripsi & foto produk opsional; URL foto berbahaya ditolak', () => {
     const c = validateCatalog(sample());
-    expect(c.products[0]!.description).toBe('Lip cream ringan.');
+    expect(c.products[0]!.description).toEqual({ '*': 'Lip cream ringan.' });
     expect(c.products[0]!.image_url).toBe('/products/a-lip.webp');
     expect(c.products[1]!.description).toBeNull();
     expect(c.products[1]!.image_url).toBeNull();
     const raw = sample();
     (raw.products as Record<string, unknown>[])[1]!.image_url = 'javascript:alert(1)';
     (raw.products as Record<string, unknown>[])[1]!.description = 42;
+    (raw.categories as Record<string, unknown>[])[0]!.name = { indonesia: 'x' };
     const issues = issuesOf(raw);
     expect(issues.some((i) => i.startsWith('products[1].image_url'))).toBe(true);
     expect(issues.some((i) => i.startsWith('products[1].description'))).toBe(true);
+    expect(issues.some((i) => i.startsWith('categories[0].name.indonesia'))).toBe(true);
+  });
+
+  it('teks per bahasa: kunci dipertahankan, entri kosong dibuang', () => {
+    const raw = sample();
+    (raw.categories as Record<string, unknown>[])[0]!.name = { id: 'Perona Pipi', en: 'Blush', ar: ' ' };
+    const c = validateCatalog(raw);
+    expect(c.categories.find((x) => x.code === 'blush')!.name).toEqual({ id: 'Perona Pipi', en: 'Blush' });
   });
 
   it('mengumpulkan semua masalah dengan path', () => {
@@ -152,6 +161,7 @@ describe('select', () => {
   it('format harga rupiah', () => {
     expect(formatPrice(89000)).toMatch(/Rp\s?89\.000/);
     expect(formatPrice(null)).toBeNull();
+    expect(formatPrice(89000, 'en-US')).toMatch(/IDR\s?89,000/);
   });
 });
 

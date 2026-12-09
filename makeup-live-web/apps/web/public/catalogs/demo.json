@@ -618,7 +618,11 @@
       "brand_code": "wardah",
       "category_code": "eyebrow",
       "name": "Precise Brow Pencil",
-      "description": "Produk contoh (fiktif) untuk demo. Pensil alis ujung tipis untuk mengisi celah dan mempertegas bentuk alis.",
+      "description": {
+        "id": "Produk contoh (fiktif) untuk demo. Pensil alis ujung tipis untuk mengisi celah dan mempertegas bentuk alis.",
+        "en": "Sample (fictional) product for the demo. A fine-tip brow pencil to fill gaps and define your brows.",
+        "ar": "منتج تجريبي (وهمي) للعرض. قلم حواجب برأس رفيع لملء الفراغات وتحديد شكل الحواجب."
+      },
       "image_url": null,
       "price": 45000,
       "buy_url": null,

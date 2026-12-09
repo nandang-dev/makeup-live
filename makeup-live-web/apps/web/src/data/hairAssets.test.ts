@@ -41,7 +41,7 @@ const MANIFEST = new URL('../../public/overlays/hair/manifest.json', import.meta
 it.runIf(existsSync(MANIFEST))('public/overlays/hair/manifest.json valid penuh', () => {
   const raw = JSON.parse(readFileSync(MANIFEST, 'utf8')) as { styles: unknown[] };
   const assets = parseHairManifest(raw);
-  const knownTags = new Set(Object.values(FACE_SHAPE_GUIDE).flatMap((g) => g.hair.flatMap((t) => (t.tag ? [t.tag] : []))));
+  const knownTags = new Set(Object.values(FACE_SHAPE_GUIDE.id).flatMap((g) => g.hair.flatMap((t) => (t.tag ? [t.tag] : []))));
   expect(assets.length).toBe(raw.styles.length);
   expect(new Set(assets.map((a) => a.code)).size).toBe(assets.length);
   for (const a of assets) {

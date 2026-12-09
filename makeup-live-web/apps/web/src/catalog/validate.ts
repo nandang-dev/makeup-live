@@ -1,11 +1,13 @@
 // Validasi katalog JSON. Katalog rusak harus gagal dengan pesan jelas (path + masalah), bukan layar kosong.
 import type { Finish } from '@makeup-live/engine';
-import type { Brand, Catalog, Category, CategoryCode, Product, Shade } from './types';
+import type { Brand, Catalog, Category, CategoryCode, LocalizedText, Product, Shade } from './types';
 
 const CATEGORY_CODES: readonly CategoryCode[] = ['lipstick', 'blush', 'eyeshadow', 'eyebrow', 'hair'];
 const FINISHES: readonly Finish[] = ['matte', 'satin', 'glossy', 'shimmer'];
 const HEX = /^#[0-9a-f]{6}$/i;
 const CODE = /^[a-z0-9][a-z0-9-]*$/;
+/** Kunci bahasa di teks berbahasa ganda: kode ISO 639-1 (mis. id, en, ar). */
+const LANG = /^[a-z]{2}$/;
 
 export class CatalogError extends Error {
   constructor(readonly issues: string[]) {
@@ -61,15 +63,24 @@ class Reader {
     return v;
   }
 
-  /** Teks opsional: tidak ada/kosong = null. */
-  optStr(o: Obj, key: string, path: string): string | null {
+  /** Teks berbahasa ganda: teks biasa → `{ '*': teks }`, objek → per bahasa. Kosong = null. */
+  text(o: Obj, key: string, path: string, required: boolean): LocalizedText | null {
     const v = o[key];
-    if (v === undefined || v === null) return null;
-    if (typeof v !== 'string') {
-      this.fail(`${path}.${key}`, 'harus teks atau null');
+    if (typeof v === 'string' && v.trim()) return { '*': v.trim() };
+    if (isObj(v)) {
+      const out: Record<string, string> = {};
+      for (const [lang, t] of Object.entries(v)) {
+        if (!LANG.test(lang)) this.fail(`${path}.${key}.${lang}`, 'kunci bahasa harus 2 huruf kecil (mis. id, en, ar)');
+        else if (typeof t !== 'string') this.fail(`${path}.${key}.${lang}`, 'harus teks');
+        else if (t.trim()) out[lang] = t.trim();
+      }
+      if (Object.keys(out).length) return out;
+    } else if (v !== undefined && v !== null && v !== '') {
+      this.fail(`${path}.${key}`, 'harus teks atau objek per bahasa');
       return null;
     }
-    return v.trim() || null;
+    if (required) this.fail(`${path}.${key}`, 'wajib teks tidak kosong');
+    return null;
   }
 
   arr(o: Obj, key: string, path: string): unknown[] {
@@ -126,11 +137,11 @@ export function validateCatalog(raw: unknown): Catalog {
 
   const categories: Category[] = r.arr(raw, 'categories', '').map((v, i) => {
     const path = `categories[${i}]`;
-    if (!isObj(v)) return (r.fail(path, 'harus objek'), { code: 'lipstick', name: '', sort_order: 0 });
+    if (!isObj(v)) return (r.fail(path, 'harus objek'), { code: 'lipstick', name: {}, sort_order: 0 });
     const code = r.str(v, 'code', path) as CategoryCode;
     if (code && !CATEGORY_CODES.includes(code)) r.fail(`${path}.code`, `harus salah satu: ${CATEGORY_CODES.join(', ')}`);
     const sort = typeof v.sort_order === 'number' ? v.sort_order : i;
-    return { code, name: r.str(v, 'name', path), sort_order: sort };
+    return { code, name: r.text(v, 'name', path, true) ?? {}, sort_order: sort };
   });
   r.unique(categories.map((c) => c.code), 'categories');
 
@@ -174,7 +185,7 @@ export function validateCatalog(raw: unknown): Catalog {
       brand_code,
       category_code,
       name: r.str(v, 'name', path),
-      description: r.optStr(v, 'description', path),
+      description: r.text(v, 'description', path, false),
       image_url: r.url(v, 'image_url', path, true),
       price: typeof price === 'number' ? price : null,
       buy_url: r.url(v, 'buy_url', path, false),

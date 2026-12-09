@@ -1,5 +1,6 @@
 import { findShade } from '../catalog/select';
-import { HAIR_LENGTH_LABEL, type Hair3DManifest } from '../data/hair3dAssets';
+import type { Hair3DManifest } from '../data/hair3dAssets';
+import { useT } from '../i18n';
 import { useTryOnStore } from '../store/tryOnStore';
 
 /** Rambut 3D: ikut menoleh/menunduk, tertutup kepala dengan benar. */
@@ -11,6 +12,7 @@ function Hairstyle3D({ manifest }: { manifest: Hair3DManifest }) {
   const dye = useTryOnStore((s) => s.selection.hair);
   const setTab = useTryOnStore((s) => s.setTab);
   const dyeShade = catalog && dye ? findShade(catalog, dye) : null;
+  const t = useT();
   const hasDyeTab = !!catalog?.categories.some((c) => c.code === 'hair');
   const { source } = manifest;
   // Panjang dulu: paling terasa bedanya saat dicoba.
@@ -19,7 +21,7 @@ function Hairstyle3D({ manifest }: { manifest: Hair3DManifest }) {
 
   return (
     <section className="hair-try hair-try--3d">
-      <div className="style-grid" role="radiogroup" aria-label="Gaya rambut">
+      <div className="style-grid" role="radiogroup" aria-label={t('hair.views')}>
         <button
           type="button"
           role="radio"
@@ -28,7 +30,7 @@ function Hairstyle3D({ manifest }: { manifest: Hair3DManifest }) {
           onClick={() => setStyle(null)}
         >
           <span className="style-card__img style-card__img--none" aria-hidden="true" />
-          <span className="style-card__name">Rambut asli</span>
+          <span className="style-card__name">{t('hair3d.original')}</span>
         </button>
         {sorted.map((a) => (
           <button
@@ -45,31 +47,34 @@ function Hairstyle3D({ manifest }: { manifest: Hair3DManifest }) {
               <span className="style-card__img" aria-hidden="true" />
             )}
             <span className="style-card__name">{a.name}</span>
-            <span className="style-card__meta">{HAIR_LENGTH_LABEL[a.length]}</span>
-            {style === a.code && load === 'loading' && <span className="style-card__spinner" aria-label="Memuat" />}
+            <span className="style-card__meta">{t(`length.${a.length}`)}</span>
+            {style === a.code && load === 'loading' && <span className="style-card__spinner" aria-label={t('hair3d.loading')} />}
           </button>
         ))}
       </div>
       {style && hasDyeTab && (
         <p className="hint">
-          Warna: {dyeShade ? dyeShade.shade.name : 'hitam alami'}.{' '}
+          {t('hair3d.color', { name: dyeShade ? dyeShade.shade.name : t('hair3d.naturalBlack') })}{' '}
           <button type="button" className="link-btn" onClick={() => setTab('hair')}>
-            {dyeShade ? 'Ganti di Cat Rambut' : 'Pilih warna di Cat Rambut'}
+            {dyeShade ? t('hair3d.changeInDye') : t('hair3d.pickInDye')}
           </button>
         </p>
       )}
-      {load === 'error' && <span className="hint">Model rambut gagal dimuat. Coba lagi.</span>}
+      {load === 'error' && <span className="hint">{t('hair3d.error')}</span>}
       {source.author && (
         <p className="hint">
-          Model rambut:{' '}
+          {t('hair3d.credit')}{' '}
           {source.url ? (
             <a href={source.url} target="_blank" rel="noopener noreferrer">
-              {source.title || 'sumber'}
+              {source.title || t('hair3d.source')}
             </a>
           ) : (
             source.title
           )}{' '}
-          oleh {source.author.replace(/\s*\(.*\)$/, '')} ({source.license.replace(/\s*\(.*\)$/, '')}).
+          {t('hair3d.creditBy', {
+            author: source.author.replace(/\s*\(.*\)$/, ''),
+            license: source.license.replace(/\s*\(.*\)$/, ''),
+          })}
         </p>
       )}
     </section>
@@ -83,28 +88,29 @@ export function HairstyleTryOn({ recommended }: { recommended: ReadonlySet<strin
   const setHairstyle = useTryOnStore((s) => s.setHairstyle);
   const active = assets.find((a) => a.code === hairstyle);
   const hair3d = useTryOnStore((s) => s.hair3d);
+  const t = useT();
 
   if (hair3d) return <Hairstyle3D manifest={hair3d} />;
 
   if (!assets.length) {
     return (
       <section className="hair-try">
-        <strong>Coba gaya rambut</strong>
-        <span className="hint">Belum ada aset gaya rambut. Tambahkan lewat alat ?tool=hair.</span>
+        <strong>{t('hair2d.title')}</strong>
+        <span className="hint">{t('hair2d.noAssets')}</span>
       </section>
     );
   }
 
   // Gaya yang cocok dengan bentuk wajah ditaruh di depan.
   const sorted = [...assets].sort(
-    (a, b) => Number(b.tags.some((t) => recommended.has(t))) - Number(a.tags.some((t) => recommended.has(t))),
+    (a, b) => Number(b.tags.some((tag) => recommended.has(tag))) - Number(a.tags.some((tag) => recommended.has(tag))),
   );
   return (
     <section className="hair-try">
-      <strong>Coba gaya rambut</strong>
-      <div className="chips" aria-label="Gaya rambut">
+      <strong>{t('hair2d.title')}</strong>
+      <div className="chips" aria-label={t('hair.views')}>
         <button type="button" className="chip-btn" aria-pressed={!hairstyle} onClick={() => setHairstyle(null)}>
-          Rambut asli
+          {t('hair3d.original')}
         </button>
         {sorted.map((a) => (
           <button
@@ -115,13 +121,13 @@ export function HairstyleTryOn({ recommended }: { recommended: ReadonlySet<strin
             onClick={() => setHairstyle(a.code)}
           >
             {a.name}
-            {a.tags.some((t) => recommended.has(t)) && <span className="chip-btn__badge"> ★ Cocok</span>}
+            {a.tags.some((tag) => recommended.has(tag)) && <span className="chip-btn__badge"> {t('hair2d.match')}</span>}
           </button>
         ))}
       </div>
       {active && (
         <p className="hint">
-          Pratinjau 2D: rambut asli yang lebih panjang dari gaya ini tetap terlihat. Sumber foto: {active.source || 'tidak dicantumkan'}
+          {t('hair2d.preview', { source: active.source || t('hair2d.noSource') })}
         </p>
       )}
     </section>

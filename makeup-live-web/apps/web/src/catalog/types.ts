@@ -3,6 +3,12 @@ import type { EffectCategory, Finish } from '@makeup-live/engine';
 
 export type CategoryCode = EffectCategory;
 
+/**
+ * Teks yang bisa diterjemahkan. Di JSON boleh berupa teks biasa (disimpan dengan kunci `*`, bahasa tidak
+ * diketahui) atau objek per bahasa, mis. `{ "id": "...", "en": "...", "ar": "..." }`.
+ */
+export type LocalizedText = Readonly<Record<string, string>>;
+
 export interface CatalogTheme {
   app_name: string;
   primary_color: string;
@@ -11,7 +17,8 @@ export interface CatalogTheme {
 
 export interface Category {
   code: CategoryCode;
-  name: string;
+  /** Teks biasa = dipakai untuk semua bahasa yang tidak punya terjemahan bawaan aplikasi. */
+  name: LocalizedText;
   sort_order: number;
 }
 
@@ -36,7 +43,7 @@ export interface Product {
   category_code: CategoryCode;
   name: string;
   /** Deskripsi singkat untuk halaman detail; null = dibuat otomatis dari data produk. */
-  description: string | null;
+  description: LocalizedText | null;
   /** Foto produk (http(s) atau path situs); null = ilustrasi otomatis dari warna shade. */
   image_url: string | null;
   /** Rupiah; null = harga tidak ditampilkan. */
