@@ -29,61 +29,127 @@
   ],
   "brands": [
     {
-      "code": "studio-demo",
-      "name": "Studio Demo",
+      "code": "wardah",
+      "name": "Wardah",
       "logo_url": null
     },
     {
-      "code": "atelier-demo",
-      "name": "Atelier Demo",
+      "code": "make-over",
+      "name": "Make Over",
+      "logo_url": null
+    },
+    {
+      "code": "emina",
+      "name": "Emina",
+      "logo_url": null
+    },
+    {
+      "code": "miranda",
+      "name": "Miranda",
       "logo_url": null
     }
   ],
   "products": [
     {
-      "code": "sd-velvet-lip",
-      "brand_code": "studio-demo",
+      "code": "wardah-exclusive-matte-lip-cream",
+      "brand_code": "wardah",
       "category_code": "lipstick",
-      "name": "Velvet Lip Cream",
-      "price": 89000,
-      "buy_url": null,
+      "name": "Exclusive Matte Lip Cream",
+      "price": 66500,
+      "buy_url": "https://www.watsons.co.id/en/wardah-matte-lip-cream-29-blushin-it-4g/p/BP_46509",
       "shades": [
         {
-          "code": "ruby",
-          "name": "Ruby",
-          "hex": "#9B1B30",
+          "code": "03-see-you-latte",
+          "name": "03 See You Latte",
+          "hex": "#A0675A",
           "opacity": 0.85,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "rosewood",
-          "name": "Rosewood",
-          "hex": "#7A2E3B",
+          "code": "06-feeling-red",
+          "name": "06 Feeling Red",
+          "hex": "#B0222E",
           "opacity": 0.85,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "terracotta",
-          "name": "Terracotta",
-          "hex": "#B5654A",
+          "code": "07-hello-ruby",
+          "name": "07 Hello Ruby",
+          "hex": "#7E1B2A",
           "opacity": 0.85,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "mauve",
-          "name": "Mauve",
-          "hex": "#8E4F5E",
+          "code": "08-pinkcredible",
+          "name": "08 Pinkcredible",
+          "hex": "#C9566F",
           "opacity": 0.85,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "nude-brown",
-          "name": "Nude Brown",
-          "hex": "#9A5B4C",
+          "code": "09-mauve-on",
+          "name": "09 Mauve On",
+          "hex": "#9A5866",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "11-oh-so-nude",
+          "name": "11 Oh So Nude",
+          "hex": "#B57A6C",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "19-have-a-blush",
+          "name": "19 Have a Blush!",
+          "hex": "#D07A7E",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "20-peach-of-mind",
+          "name": "20 Peach of Mind",
+          "hex": "#D98571",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "21-creampuccino",
+          "name": "21 Creampuccino",
+          "hex": "#9C6450",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "22-rouge-velvet",
+          "name": "22 Rouge Velvet",
+          "hex": "#8E2233",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "25-unbeetable",
+          "name": "25 Unbeetable",
+          "hex": "#7A2140",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "28-teddy-brown",
+          "name": "28 Teddy Brown",
+          "hex": "#7E4A3A",
           "opacity": 0.85,
           "finish": "matte",
           "swatch_url": null
@@ -91,127 +157,249 @@
       ]
     },
     {
-      "code": "sd-glow-lip",
-      "brand_code": "studio-demo",
+      "code": "make-over-powerstay-matte-lip-cream",
+      "brand_code": "make-over",
       "category_code": "lipstick",
-      "name": "Glow Lip Tint",
-      "price": 65000,
-      "buy_url": null,
+      "name": "Powerstay Transferproof Matte Lip Cream",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/make-over-powerstay-transferproof-matte-lip-cream-p18-make-over-pink-4.5g/p/BP_44196",
       "shades": [
         {
-          "code": "cherry",
-          "name": "Cherry",
-          "hex": "#C2185B",
-          "opacity": 0.7,
-          "finish": "glossy",
+          "code": "b05-fired-up",
+          "name": "B05 Fired Up",
+          "hex": "#B8322B",
+          "opacity": 0.85,
+          "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "coral",
-          "name": "Coral",
-          "hex": "#E0607E",
-          "opacity": 0.7,
-          "finish": "glossy",
+          "code": "p14-peaches-and-cream",
+          "name": "P14 Peaches and Cream",
+          "hex": "#D88E7A",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "p18-make-over-pink",
+          "name": "P18 Make Over Pink",
+          "hex": "#D0577A",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "p19-plum-red",
+          "name": "P19 Plum Red",
+          "hex": "#8A2440",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "emina-creamatte",
+      "brand_code": "emina",
+      "category_code": "lipstick",
+      "name": "Creamatte",
+      "price": null,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "08-pumpkin-spice",
+          "name": "08 Pumpkin Spice",
+          "hex": "#B8664A",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "09-baby-fox",
+          "name": "09 Baby Fox",
+          "hex": "#A86A55",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "12-perky-plum",
+          "name": "12 Perky Plum",
+          "hex": "#8B3A55",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "13-beet-bites",
+          "name": "13 Beet Bites",
+          "hex": "#8A2A3E",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "14-ginger-ale",
+          "name": "14 Ginger Ale",
+          "hex": "#C0805E",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "15-choco-puff",
+          "name": "15 Choco Puff",
+          "hex": "#7A4A3C",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "pc11-peach-a-boo",
+          "name": "PC11 Peach-A-Boo",
+          "hex": "#E08C78",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "or21-pomelova",
+          "name": "OR21 Pomelova",
+          "hex": "#E06A50",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "wardah-colorfit-cream-blush",
+      "brand_code": "wardah",
+      "category_code": "blush",
+      "name": "Colorfit Cream Blush",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/wardah-cream-blush-on-macaroon-colorfit-melt-to-pop-cream-blush-03-summer-peach-3g/p/BP_24426",
+      "shades": [
+        {
+          "code": "01-sand-coral",
+          "name": "01 Sand Coral",
+          "hex": "#E58F7A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "02-merry-mauve",
+          "name": "02 Merry Mauve",
+          "hex": "#C27C8A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "03-summer-peach",
+          "name": "03 Summer Peach",
+          "hex": "#F2A07E",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "04-ethereal-rose",
+          "name": "04 Ethereal Rose",
+          "hex": "#E48A98",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "05-peaceful-plum",
+          "name": "05 Peaceful Plum",
+          "hex": "#A85A72",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "06-soulful-brick",
+          "name": "06 Soulful Brick",
+          "hex": "#B65A45",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "make-over-blush-on-single",
+      "brand_code": "make-over",
+      "category_code": "blush",
+      "name": "Blush On Single",
+      "price": 110000,
+      "buy_url": "https://www.watsons.co.id/en/make-over-blush-on-single-10-passion-pink-6g/p/BP_68424",
+      "shades": [
+        {
+          "code": "06-caribbean-sunset",
+          "name": "06 Caribbean Sunset",
+          "hex": "#EB8A6A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "07-scarlet-sheen",
+          "name": "07 Scarlet Sheen",
+          "hex": "#D9535A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "08-cruise-coral",
+          "name": "08 Cruise Coral",
+          "hex": "#F08A78",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "10-passion-pink",
+          "name": "10 Passion Pink",
+          "hex": "#E9708F",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "emina-cheeklit-cream-blush",
+      "brand_code": "emina",
+      "category_code": "blush",
+      "name": "Cheeklit Cream Blush",
+      "price": null,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "pink",
+          "name": "Pink",
+          "hex": "#F08BA0",
+          "opacity": 0.6,
+          "finish": "matte",
           "swatch_url": null
         },
         {
           "code": "peach",
           "name": "Peach",
-          "hex": "#E58A73",
-          "opacity": 0.7,
-          "finish": "glossy",
-          "swatch_url": null
-        }
-      ]
-    },
-    {
-      "code": "ad-satin-lip",
-      "brand_code": "atelier-demo",
-      "category_code": "lipstick",
-      "name": "Satin Lipstick",
-      "price": 120000,
-      "buy_url": null,
-      "shades": [
-        {
-          "code": "brick",
-          "name": "Brick Red",
-          "hex": "#A0352B",
-          "opacity": 0.8,
-          "finish": "satin",
-          "swatch_url": null
-        },
-        {
-          "code": "plum",
-          "name": "Plum",
-          "hex": "#6B2A45",
-          "opacity": 0.8,
-          "finish": "satin",
-          "swatch_url": null
-        },
-        {
-          "code": "rose",
-          "name": "Rose",
-          "hex": "#C45A6E",
-          "opacity": 0.8,
-          "finish": "satin",
-          "swatch_url": null
-        }
-      ]
-    },
-    {
-      "code": "ad-sparkle-lip",
-      "brand_code": "atelier-demo",
-      "category_code": "lipstick",
-      "name": "Sparkle Gloss",
-      "price": 95000,
-      "buy_url": null,
-      "shades": [
-        {
-          "code": "pink-sparkle",
-          "name": "Pink Sparkle",
-          "hex": "#D46A8C",
-          "opacity": 0.6,
-          "finish": "shimmer",
-          "swatch_url": null
-        },
-        {
-          "code": "bronze-sparkle",
-          "name": "Bronze Sparkle",
-          "hex": "#A8644A",
-          "opacity": 0.6,
-          "finish": "shimmer",
-          "swatch_url": null
-        }
-      ]
-    },
-    {
-      "code": "sd-cheek",
-      "brand_code": "studio-demo",
-      "category_code": "blush",
-      "name": "Cheek Powder",
-      "price": 75000,
-      "buy_url": null,
-      "shades": [
-        {
-          "code": "rose-blush",
-          "name": "Rose",
-          "hex": "#E8737F",
+          "hex": "#F4A38A",
           "opacity": 0.6,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "peach-blush",
-          "name": "Peach",
-          "hex": "#F09A8A",
-          "opacity": 0.6,
-          "finish": "matte",
-          "swatch_url": null
-        },
-        {
-          "code": "berry-blush",
-          "name": "Berry",
-          "hex": "#C2566E",
+          "code": "nudie-brown",
+          "name": "Nudie Brown",
+          "hex": "#C48A78",
           "opacity": 0.6,
           "finish": "matte",
           "swatch_url": null
@@ -219,167 +407,201 @@
       ]
     },
     {
-      "code": "ad-cream-blush",
-      "brand_code": "atelier-demo",
-      "category_code": "blush",
-      "name": "Cream Blush",
-      "price": 110000,
-      "buy_url": null,
-      "shades": [
-        {
-          "code": "coral-cream",
-          "name": "Coral",
-          "hex": "#EF8170",
-          "opacity": 0.55,
-          "finish": "matte",
-          "swatch_url": null
-        },
-        {
-          "code": "soft-pink",
-          "name": "Soft Pink",
-          "hex": "#F4A6B8",
-          "opacity": 0.55,
-          "finish": "matte",
-          "swatch_url": null
-        },
-        {
-          "code": "terracotta-cream",
-          "name": "Terracotta",
-          "hex": "#C9705E",
-          "opacity": 0.55,
-          "finish": "matte",
-          "swatch_url": null
-        }
-      ]
-    },
-    {
-      "code": "sd-eye-palette",
-      "brand_code": "studio-demo",
+      "code": "wardah-eyexpert-classic",
+      "brand_code": "wardah",
       "category_code": "eyeshadow",
-      "name": "Everyday Eye Palette",
-      "price": 135000,
-      "buy_url": null,
+      "name": "EyeXpert Eyeshadow Classic",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/wardah-eyexpert-eyeshadow-classic/p/BP_67478",
       "shades": [
         {
-          "code": "cocoa",
-          "name": "Cocoa",
-          "hex": "#8A5A44",
+          "code": "light-brown",
+          "name": "Light Brown",
+          "hex": "#B98E6E",
           "opacity": 0.6,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "taupe",
-          "name": "Taupe",
-          "hex": "#7D6A5E",
+          "code": "brown",
+          "name": "Brown",
+          "hex": "#8A5E44",
           "opacity": 0.6,
-          "finish": "matte",
-          "swatch_url": null
-        },
-        {
-          "code": "sand",
-          "name": "Sand",
-          "hex": "#C79A6B",
-          "opacity": 0.6,
-          "finish": "matte",
-          "swatch_url": null
-        },
-        {
-          "code": "mauve-eye",
-          "name": "Mauve",
-          "hex": "#9A6A7E",
-          "opacity": 0.6,
-          "finish": "matte",
-          "swatch_url": null
-        }
-      ]
-    },
-    {
-      "code": "ad-shimmer-eye",
-      "brand_code": "atelier-demo",
-      "category_code": "eyeshadow",
-      "name": "Shimmer Eyeshadow",
-      "price": 89000,
-      "buy_url": null,
-      "shades": [
-        {
-          "code": "champagne",
-          "name": "Champagne",
-          "hex": "#D8B48A",
-          "opacity": 0.55,
-          "finish": "shimmer",
-          "swatch_url": null
-        },
-        {
-          "code": "rose-gold",
-          "name": "Rose Gold",
-          "hex": "#B76E79",
-          "opacity": 0.55,
-          "finish": "shimmer",
-          "swatch_url": null
-        },
-        {
-          "code": "plum-eye",
-          "name": "Plum",
-          "hex": "#5B3A5E",
-          "opacity": 0.55,
-          "finish": "shimmer",
-          "swatch_url": null
-        },
-        {
-          "code": "navy-eye",
-          "name": "Navy",
-          "hex": "#3E4A61",
-          "opacity": 0.55,
-          "finish": "shimmer",
-          "swatch_url": null
-        }
-      ]
-    },
-    {
-      "code": "sd-hair-color",
-      "brand_code": "studio-demo",
-      "category_code": "hair",
-      "name": "Hair Color Cream",
-      "price": 59000,
-      "buy_url": null,
-      "shades": [
-        {
-          "code": "burgundy",
-          "name": "Burgundy",
-          "hex": "#5A1A2B",
-          "opacity": 0.8,
           "finish": "matte",
           "swatch_url": null
         },
         {
           "code": "dark-brown",
           "name": "Dark Brown",
-          "hex": "#4A2C1D",
+          "hex": "#5A3A2A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "wardah-eyexpert-passionate",
+      "brand_code": "wardah",
+      "category_code": "eyeshadow",
+      "name": "EyeXpert Eyeshadow Passionate",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/wardah-eyexpert-eyeshadow-passionate/p/BP_67479",
+      "shades": [
+        {
+          "code": "dark-brown",
+          "name": "Dark Brown",
+          "hex": "#5A3A2A",
+          "opacity": 0.55,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "champagne",
+          "name": "Champagne",
+          "hex": "#D9BC92",
+          "opacity": 0.55,
+          "finish": "shimmer",
+          "swatch_url": null
+        },
+        {
+          "code": "silver-greyish",
+          "name": "Silver Greyish",
+          "hex": "#9A9AA0",
+          "opacity": 0.55,
+          "finish": "shimmer",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "wardah-colorfit-quad-eye-palette",
+      "brand_code": "wardah",
+      "category_code": "eyeshadow",
+      "name": "Colorfit Quad Eye Palette (warna dominan)",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/wardah-colorfit-quad-eye-palette-03-sunlit-blaze/p/BP_29903",
+      "shades": [
+        {
+          "code": "01-brunette-dawn",
+          "name": "01 Brunette Dawn",
+          "hex": "#8A6048",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "02-rose-aurora",
+          "name": "02 Rose Aurora",
+          "hex": "#B57580",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "03-sunlit-blaze",
+          "name": "03 Sunlit Blaze",
+          "hex": "#C0703E",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "make-over-trivia-eye-shadow",
+      "brand_code": "make-over",
+      "category_code": "eyeshadow",
+      "name": "Trivia Eye Shadow (warna dominan)",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/make-over-trivia-eye-shadow-natural-nude-6g/p/BP_64925",
+      "shades": [
+        {
+          "code": "natural-nude",
+          "name": "Natural Nude",
+          "hex": "#B89078",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "emperor-brown",
+          "name": "Emperor Brown",
+          "hex": "#6E4630",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "indian-summer",
+          "name": "Indian Summer",
+          "hex": "#B0623A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "skycrapping-blue",
+          "name": "Skycrapping Blue",
+          "hex": "#3F5A86",
+          "opacity": 0.6,
+          "finish": "shimmer",
+          "swatch_url": null
+        },
+        {
+          "code": "dolly-crush",
+          "name": "Dolly Crush",
+          "hex": "#C77A93",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "miranda-hair-color",
+      "brand_code": "miranda",
+      "category_code": "hair",
+      "name": "Hair Color",
+      "price": null,
+      "buy_url": "https://www.watsons.co.id/en/miranda-hair-color-mc-16-ash-blonde/p/BP_18541",
+      "shades": [
+        {
+          "code": "mc-17-dark-brown",
+          "name": "MC-17 Dark Brown",
+          "hex": "#3B261C",
           "opacity": 0.8,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "ash-brown",
-          "name": "Ash Brown",
-          "hex": "#6B5A4E",
+          "code": "mc-9-brown",
+          "name": "MC-9 Brown",
+          "hex": "#5A3825",
           "opacity": 0.8,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "copper",
-          "name": "Copper",
-          "hex": "#8A3B12",
+          "code": "mc-14-golden-brown",
+          "name": "MC-14 Golden Brown",
+          "hex": "#7A4F2A",
           "opacity": 0.8,
           "finish": "matte",
           "swatch_url": null
         },
         {
-          "code": "dark-blue",
-          "name": "Dark Blue",
-          "hex": "#1F2A4D",
+          "code": "maroon-burgundy",
+          "name": "Maroon Burgundy",
+          "hex": "#5A1A2B",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "mc-15-blue-black",
+          "name": "MC-15 Blue Black",
+          "hex": "#151A2A",
           "opacity": 0.8,
           "finish": "matte",
           "swatch_url": null

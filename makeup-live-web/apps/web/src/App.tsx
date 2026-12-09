@@ -56,6 +56,7 @@ function Intro({ catalog, onStart }: { catalog: Catalog; onStart: () => void }) 
       )}
       <p className="disclaimer">
         Merek dan produk yang ditampilkan milik pemiliknya masing-masing; aplikasi ini tidak berafiliasi dengan mereka.
+        Warna dan harga adalah perkiraan.
       </p>
     </main>
   );

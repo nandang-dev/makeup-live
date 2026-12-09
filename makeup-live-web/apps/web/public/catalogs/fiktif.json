@@ -1,0 +1,390 @@
+{
+  "catalog_version": 1,
+  "theme": {
+    "app_name": "Makeup Live",
+    "primary_color": "#C2185B",
+    "logo_url": null
+  },
+  "categories": [
+    {
+      "code": "lipstick",
+      "name": "Lipstik",
+      "sort_order": 1
+    },
+    {
+      "code": "blush",
+      "name": "Blush On",
+      "sort_order": 2
+    },
+    {
+      "code": "eyeshadow",
+      "name": "Eyeshadow",
+      "sort_order": 3
+    },
+    {
+      "code": "hair",
+      "name": "Cat Rambut",
+      "sort_order": 4
+    }
+  ],
+  "brands": [
+    {
+      "code": "studio-demo",
+      "name": "Studio Demo",
+      "logo_url": null
+    },
+    {
+      "code": "atelier-demo",
+      "name": "Atelier Demo",
+      "logo_url": null
+    }
+  ],
+  "products": [
+    {
+      "code": "sd-velvet-lip",
+      "brand_code": "studio-demo",
+      "category_code": "lipstick",
+      "name": "Velvet Lip Cream",
+      "price": 89000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "ruby",
+          "name": "Ruby",
+          "hex": "#9B1B30",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "rosewood",
+          "name": "Rosewood",
+          "hex": "#7A2E3B",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "terracotta",
+          "name": "Terracotta",
+          "hex": "#B5654A",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "mauve",
+          "name": "Mauve",
+          "hex": "#8E4F5E",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "nude-brown",
+          "name": "Nude Brown",
+          "hex": "#9A5B4C",
+          "opacity": 0.85,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "sd-glow-lip",
+      "brand_code": "studio-demo",
+      "category_code": "lipstick",
+      "name": "Glow Lip Tint",
+      "price": 65000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "cherry",
+          "name": "Cherry",
+          "hex": "#C2185B",
+          "opacity": 0.7,
+          "finish": "glossy",
+          "swatch_url": null
+        },
+        {
+          "code": "coral",
+          "name": "Coral",
+          "hex": "#E0607E",
+          "opacity": 0.7,
+          "finish": "glossy",
+          "swatch_url": null
+        },
+        {
+          "code": "peach",
+          "name": "Peach",
+          "hex": "#E58A73",
+          "opacity": 0.7,
+          "finish": "glossy",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "ad-satin-lip",
+      "brand_code": "atelier-demo",
+      "category_code": "lipstick",
+      "name": "Satin Lipstick",
+      "price": 120000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "brick",
+          "name": "Brick Red",
+          "hex": "#A0352B",
+          "opacity": 0.8,
+          "finish": "satin",
+          "swatch_url": null
+        },
+        {
+          "code": "plum",
+          "name": "Plum",
+          "hex": "#6B2A45",
+          "opacity": 0.8,
+          "finish": "satin",
+          "swatch_url": null
+        },
+        {
+          "code": "rose",
+          "name": "Rose",
+          "hex": "#C45A6E",
+          "opacity": 0.8,
+          "finish": "satin",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "ad-sparkle-lip",
+      "brand_code": "atelier-demo",
+      "category_code": "lipstick",
+      "name": "Sparkle Gloss",
+      "price": 95000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "pink-sparkle",
+          "name": "Pink Sparkle",
+          "hex": "#D46A8C",
+          "opacity": 0.6,
+          "finish": "shimmer",
+          "swatch_url": null
+        },
+        {
+          "code": "bronze-sparkle",
+          "name": "Bronze Sparkle",
+          "hex": "#A8644A",
+          "opacity": 0.6,
+          "finish": "shimmer",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "sd-cheek",
+      "brand_code": "studio-demo",
+      "category_code": "blush",
+      "name": "Cheek Powder",
+      "price": 75000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "rose-blush",
+          "name": "Rose",
+          "hex": "#E8737F",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "peach-blush",
+          "name": "Peach",
+          "hex": "#F09A8A",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "berry-blush",
+          "name": "Berry",
+          "hex": "#C2566E",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "ad-cream-blush",
+      "brand_code": "atelier-demo",
+      "category_code": "blush",
+      "name": "Cream Blush",
+      "price": 110000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "coral-cream",
+          "name": "Coral",
+          "hex": "#EF8170",
+          "opacity": 0.55,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "soft-pink",
+          "name": "Soft Pink",
+          "hex": "#F4A6B8",
+          "opacity": 0.55,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "terracotta-cream",
+          "name": "Terracotta",
+          "hex": "#C9705E",
+          "opacity": 0.55,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "sd-eye-palette",
+      "brand_code": "studio-demo",
+      "category_code": "eyeshadow",
+      "name": "Everyday Eye Palette",
+      "price": 135000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "cocoa",
+          "name": "Cocoa",
+          "hex": "#8A5A44",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "taupe",
+          "name": "Taupe",
+          "hex": "#7D6A5E",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "sand",
+          "name": "Sand",
+          "hex": "#C79A6B",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "mauve-eye",
+          "name": "Mauve",
+          "hex": "#9A6A7E",
+          "opacity": 0.6,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "ad-shimmer-eye",
+      "brand_code": "atelier-demo",
+      "category_code": "eyeshadow",
+      "name": "Shimmer Eyeshadow",
+      "price": 89000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "champagne",
+          "name": "Champagne",
+          "hex": "#D8B48A",
+          "opacity": 0.55,
+          "finish": "shimmer",
+          "swatch_url": null
+        },
+        {
+          "code": "rose-gold",
+          "name": "Rose Gold",
+          "hex": "#B76E79",
+          "opacity": 0.55,
+          "finish": "shimmer",
+          "swatch_url": null
+        },
+        {
+          "code": "plum-eye",
+          "name": "Plum",
+          "hex": "#5B3A5E",
+          "opacity": 0.55,
+          "finish": "shimmer",
+          "swatch_url": null
+        },
+        {
+          "code": "navy-eye",
+          "name": "Navy",
+          "hex": "#3E4A61",
+          "opacity": 0.55,
+          "finish": "shimmer",
+          "swatch_url": null
+        }
+      ]
+    },
+    {
+      "code": "sd-hair-color",
+      "brand_code": "studio-demo",
+      "category_code": "hair",
+      "name": "Hair Color Cream",
+      "price": 59000,
+      "buy_url": null,
+      "shades": [
+        {
+          "code": "burgundy",
+          "name": "Burgundy",
+          "hex": "#5A1A2B",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "dark-brown",
+          "name": "Dark Brown",
+          "hex": "#4A2C1D",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "ash-brown",
+          "name": "Ash Brown",
+          "hex": "#6B5A4E",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "copper",
+          "name": "Copper",
+          "hex": "#8A3B12",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        },
+        {
+          "code": "dark-blue",
+          "name": "Dark Blue",
+          "hex": "#1F2A4D",
+          "opacity": 0.8,
+          "finish": "matte",
+          "swatch_url": null
+        }
+      ]
+    }
+  ]
+}
