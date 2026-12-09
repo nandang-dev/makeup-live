@@ -96,7 +96,8 @@ Catat: model HP, browser, fps (lipstik / lipstik+rambut), delegate, catatan visu
 - Tab **Gaya Rambut → Coba gaya rambut 3D** memakai `apps/web/public/models/hair3d/manifest.json`. Bila manifest ini ada, panel 2D (`?tool=hair`) tidak ditampilkan.
 - Model rambut ditempel ke kepala lewat matriks pose Face Landmarker (`outputFacialTransformationMatrixes`) dan dirender three.js di kanvas kedua di atas video. three.js dimuat dinamis, hanya saat gaya 3D pertama dipilih (±160 KB gzip).
 - Warna rambut 3D mengikuti shade **Cat Rambut** yang dipilih (default hitam alami); panel gaya rambut tidak punya pilihan warna sendiri.
-- Kepala penghalang (dari kepala dasar koleksi) dan kotak badan di bawah dagu hanya menulis depth, sehingga rambut di belakang kepala atau punggung tertutup.
+- Kepala penghalang (dari kepala dasar koleksi) hanya menulis depth, sehingga rambut di belakang kepala tertutup. Rambut di belakang leher/punggung, pipi, dan leher memudar lewat alpha (alphaToCoverage) dari siluet wajah yang diburamkan + bidang potong bertransisi, bukan dipotong keras.
+- "Botak": bekas rambut diisi rata-rata warna sekitar (push-pull) + salinan cermin tekstur latar di seberang tepi rambut; mask rambut diredam antar frame supaya tidak berkedip.
 - Aset saat ini: "FREE 21 Realtime man Hairstyles collection" oleh Vincent Page, **CC BY 4.0**. Atribusi wajib tampil di panel (diambil dari manifest).
 - Skrip `scripts/hair3d-extract.mjs` disesuaikan dengan tata letak koleksi itu (kepala berjajar di grid, satuan meter). Koleksi lain perlu menyesuaikan konstanta `GRID_*`, `NOSE_*`.
 - Model meleset untuk satu gaya: isi `offset` (cm, `[x, y, z]`) atau `scale` pada entri gaya di manifest.

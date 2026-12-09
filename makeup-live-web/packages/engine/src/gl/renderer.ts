@@ -237,7 +237,8 @@ void main() {
     float hm = (2.0 * texture(uHairMask, vUv).r
       + texture(uHairMask, vUv + vec2(hs.x, 0.0)).r + texture(uHairMask, vUv - vec2(hs.x, 0.0)).r
       + texture(uHairMask, vUv + vec2(0.0, hs.y)).r + texture(uHairMask, vUv - vec2(0.0, hs.y)).r) / 6.0;
-    float r = smoothstep(0.1, 0.5, hm);
+    // Ambang sedikit lebih rendah: tepi rambut yang samar ikut terhapus (tidak tersisa "bulu" coklat).
+    float r = smoothstep(0.06, 0.4, hm);
     // Alis, kumis, jenggot kadang ikut ditandai rambut: lindungi wajah bagian alis-dagu.
     vec2 kv = px - uKeep.xy;
     float ka = dot(kv, uKeepDir) / uKeep.z;
@@ -247,7 +248,42 @@ void main() {
     if (r > 0.002) {
       // Level terhalus yang sudah cukup berisi piksel non-rambut, dicampur halus dengan level berikutnya.
       vec4 f = pushPull(uFill, vUv, 1.0, uFillLevels);
-      c = mix(c, toLinear(f.rgb / max(f.a, 0.001)), r);
+      vec3 fill = toLinear(f.rgb / max(f.a, 0.001));
+      // Isian rata-rata terlihat seperti noda di atas latar bertekstur. Salin tekstur latar asli:
+      // telusuri keluar dari pusat wajah sampai lepas dari rambut, lalu ambil piksel cermin di seberang tepi.
+      vec2 dir = normalize(px - uKeep.xy);
+      float stepPx = max(uSize.x, uSize.y) * 0.01;
+      float t = 0.0;
+      float found = 0.0;
+      for (int i = 0; i < 24; i++) {
+        t += stepPx;
+        vec2 q = (px + dir * t) / uSize;
+        if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) break;
+        if (texture(uHairMask, q).r < 0.08) { found = 1.0; break; }
+      }
+      // Perhalus letak tepi (pencarian biner): tanpa ini posisi cermin melompat per langkah dan berkedip.
+      if (found > 0.5) {
+        float lo = t - stepPx;
+        float hi = t;
+        for (int i = 0; i < 5; i++) {
+          float mid = 0.5 * (lo + hi);
+          if (texture(uHairMask, (px + dir * mid) / uSize).r < 0.08) hi = mid; else lo = mid;
+        }
+        t = hi;
+      }
+      vec2 m = (px + dir * (2.0 * t + stepPx)) / uSize;
+      // Sampel cermin harus di dalam gambar dan bukan rambut; tepi gambar/rambut lain = pakai isian rata-rata.
+      float inside = step(0.0, m.x) * step(0.0, m.y) * step(m.x, 1.0) * step(m.y, 1.0);
+      float cloneOk = found * inside * (1.0 - smoothstep(0.08, 0.3, texture(uHairMask, clamp(m, 0.0, 1.0)).r));
+      vec3 clone = toLinear(texture(uVideo, clamp(m, 0.0, 1.0)).rgb);
+      // Warna dasar dari isian rata-rata (menyambung mulus), detail tekstur dari salinan cermin.
+      vec4 cloneAvg = textureLod(uFill, m, 3.0);
+      vec3 cloneMatched = clone - toLinear(cloneAvg.rgb / max(cloneAvg.a, 0.001)) + fill;
+      vec3 inpaint = mix(fill, max(cloneMatched, 0.0), cloneOk * 0.7);
+      // Grain setara noise kamera supaya area isian tidak terlihat lebih "licin" dari sekitarnya.
+      // Pola tetap (bukan berubah tiap frame), supaya tidak menambah kedip.
+      inpaint += (hash(floor(px)) - 0.5) * 0.02;
+      c = mix(c, inpaint, r);
     }
   }
   if (uHairOn > 0.5) {
